@@ -3,13 +3,15 @@ import { getProfile } from '../services/api.service';
 import { ParsedProfile, DashboardTab } from '../types';
 import { 
   Hexagon, LogOut, Terminal, Layers, 
-  User, UploadCloud, Search, PlusCircle, Trophy 
+  User, UploadCloud, Search, PlusCircle, Trophy,
+  FolderGit2, Globe
 } from 'lucide-react';
 
 // Import Tabs
 import { 
   ProfileTab, 
-  CollabTab, 
+  MyProjectsTab,
+  ExploreTab, 
   UploadResumeTab, 
   PostOpportunityTab, 
   HallOfFameTab 
@@ -64,8 +66,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
     switch(activeTab) {
       case DashboardTab.PROFILE:
         return <ProfileTab data={profileData} loading={loading} error={error} onRetry={loadProfile} />;
-      case DashboardTab.COLLAB:
-        return <CollabTab />;
+      case DashboardTab.MY_PROJECTS:
+        return <MyProjectsTab />;
+      case DashboardTab.EXPLORE:
+        return <ExploreTab />;
       case DashboardTab.UPLOAD:
         return <UploadResumeTab />;
       case DashboardTab.POST:
@@ -110,7 +114,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
         <div className="flex-grow p-4 space-y-2 overflow-y-auto">
            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider px-4 mb-2 mt-4">Main Menu</div>
            <NavItem tab={DashboardTab.PROFILE} icon={Terminal} label="Profile Node" />
-           <NavItem tab={DashboardTab.COLLAB} icon={Search} label="Explore Feed" />
+           <NavItem tab={DashboardTab.MY_PROJECTS} icon={FolderGit2} label="My Projects" />
+           <NavItem tab={DashboardTab.EXPLORE} icon={Globe} label="Global Explore" />
            
            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider px-4 mb-2 mt-6">Actions</div>
            <NavItem tab={DashboardTab.POST} icon={PlusCircle} label="Post Opportunity" />

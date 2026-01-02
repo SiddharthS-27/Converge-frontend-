@@ -4,9 +4,10 @@ import {
   Terminal, User, Layers, Search, 
   Code, FlaskConical, Globe, Github, 
   ExternalLink, Send, Sparkles, CheckCircle,
-  FileText, Trophy, Loader2, AlertCircle
+  FileText, Trophy, Loader2, AlertCircle, 
+  FolderGit2
 } from 'lucide-react';
-import { getProjects, createProject } from '../services/api.service';
+import { getMyProjects, getExploreProjects, createProject } from '../services/api.service';
 
 /**
  * ============================================================================
@@ -78,28 +79,33 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({ data, loading, error, on
 
 /**
  * ============================================================================
- * TAB 2: COLLAB TAB (REAL DATABASE DATA)
+ * COMPONENT: GENERIC PROJECT FEED
+ * Reused for both "My Projects" and "Global Explore"
  * ============================================================================
  */
-export const CollabTab: React.FC = () => {
+interface ProjectFeedProps {
+  title: string;
+  fetchFunction: () => Promise<Opportunity[]>;
+  emptyMessage: string;
+  emptySubMessage?: string;
+}
+
+const ProjectFeed: React.FC<ProjectFeedProps> = ({ title, fetchFunction, emptyMessage, emptySubMessage }) => {
   const [filter, setFilter] = useState<'ALL' | 'PROJECT' | 'RESEARCH' | 'OPEN_SOURCE'>('ALL');
   const [items, setItems] = useState<Opportunity[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // FETCH DATA ON MOUNT
   const fetchFeed = () => {
     setLoading(true);
-    getProjects()
-      .then(data => {
-        setItems(data);
-      })
+    fetchFunction()
+      .then(data => setItems(data))
       .catch(err => console.error(err))
       .finally(() => setLoading(false));
   };
 
   useEffect(() => {
     fetchFeed();
-  }, []);
+  }, [fetchFunction]);
 
   const filteredItems = items.filter(item => {
     if (filter === 'ALL') return true;
@@ -109,7 +115,7 @@ export const CollabTab: React.FC = () => {
   return (
     <div className="space-y-6 w-full">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-         {/* Filters */}
+         <h2 className="text-xl font-display font-bold text-slate-900 hidden sm:block">{title}</h2>
          <div className="flex flex-wrap gap-2">
             {['ALL', 'PROJECT', 'RESEARCH', 'OPEN_SOURCE'].map((f) => (
             <button
@@ -124,20 +130,19 @@ export const CollabTab: React.FC = () => {
                 {f.replace('_', ' ')}
             </button>
             ))}
+            <button onClick={fetchFeed} className="p-2 text-slate-400 hover:text-converge-blue transition-colors rounded-full hover:bg-slate-100" title="Refresh">
+              <Layers className="w-4 h-4" />
+            </button>
         </div>
-        <button onClick={fetchFeed} className="p-2 text-slate-400 hover:text-converge-blue transition-colors rounded-full hover:bg-slate-100" title="Refresh Feed">
-            <Layers className="w-4 h-4" />
-        </button>
       </div>
 
-      {/* Content Feed */}
       <div className="space-y-4 pb-20">
         {loading ? (
            <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-converge-blue" /></div>
         ) : filteredItems.length === 0 ? (
            <div className="text-center py-20 text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-               <p className="mb-2 font-medium">No opportunities found.</p>
-               <p className="text-xs">Be the first to post a project in the "Post Opportunity" tab!</p>
+               <p className="mb-2 font-medium">{emptyMessage}</p>
+               {emptySubMessage && <p className="text-xs">{emptySubMessage}</p>}
            </div>
         ) : (
           filteredItems.map(item => (
@@ -163,7 +168,6 @@ export const CollabTab: React.FC = () => {
 
                <p className="text-slate-600 text-sm mb-4 leading-relaxed pl-3 max-w-3xl whitespace-pre-line">{item.description}</p>
 
-               {/* Tech Stack - Safely mapped */}
                <div className="flex flex-wrap gap-2 mb-4 pl-3">
                  {Array.isArray(item.technologies) && item.technologies.map((tech, idx) => (
                    <span key={`${tech}-${idx}`} className="text-xs font-mono text-slate-500 bg-slate-100 px-2 py-1 rounded">
@@ -192,6 +196,38 @@ export const CollabTab: React.FC = () => {
         )}
       </div>
     </div>
+  );
+};
+
+/**
+ * ============================================================================
+ * TAB 2: MY PROJECTS TAB
+ * ============================================================================
+ */
+export const MyProjectsTab: React.FC = () => {
+  return (
+    <ProjectFeed 
+      title="My Projects"
+      fetchFunction={getMyProjects} 
+      emptyMessage="You haven't posted any projects yet."
+      emptySubMessage="Use the 'Post Opportunity' tab to launch your first project."
+    />
+  );
+};
+
+/**
+ * ============================================================================
+ * TAB 2b: EXPLORE TAB
+ * ============================================================================
+ */
+export const ExploreTab: React.FC = () => {
+  return (
+    <ProjectFeed 
+      title="Global Explore Feed"
+      fetchFunction={getExploreProjects} 
+      emptyMessage="No global projects found."
+      emptySubMessage="Check back later for updates from the network."
+    />
   );
 };
 
@@ -322,7 +358,7 @@ export const PostOpportunityTab: React.FC = () => {
     <div className="max-w-3xl mx-auto">
        <div className="mb-8 border-b border-gray-200 pb-6">
           <h2 className="text-2xl font-display font-bold text-slate-900">Post Opportunity</h2>
-          <p className="text-slate-500 mt-1">Share your idea. It will be listed in the Collab feed.</p>
+          <p className="text-slate-500 mt-1">Share your idea. It will be listed in the My Projects feed.</p>
        </div>
 
        {error && (

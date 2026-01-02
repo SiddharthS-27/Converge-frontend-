@@ -8,6 +8,37 @@ const AUTH_URL = `${BASE_URL}/auth`;
 const API_URL  = `${BASE_URL}/api`;
 
 /**
+ * Helper: Maps Backend JSON to Frontend Opportunity Interface
+ */
+const mapToFrontendOpportunity = (item: any): Opportunity => {
+    // Helper to process skills which might be array OR comma-separated string
+    let skills: string[] = [];
+    if (Array.isArray(item.requiredSkills)) {
+        skills = item.requiredSkills;
+    } else if (typeof item.requiredSkills === 'string') {
+        skills = item.requiredSkills.split(',').map((s:string) => s.trim());
+    } else if (Array.isArray(item.technologies)) {
+        skills = item.technologies;
+    }
+
+    return {
+        id: item.id?.toString() || Math.random().toString(),
+        title: item.title || "Untitled Project",
+        description: item.description || "No description provided.",
+        type: item.type || "PROJECT", 
+        subType: item.subType || undefined,
+        technologies: skills, 
+        // Handle postedBy safely (could be object or string)
+        postedBy: typeof item.postedBy === 'object' 
+            ? (item.postedBy?.fullName || item.postedBy?.email || 'Anonymous') 
+            : (item.postedBy || 'Anonymous'),
+        date: item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Recently',
+        isPublic: (item.visibility === 'PUBLIC') || item.isPublic === true, 
+        githubUrl: item.githubRepo || item.githubUrl
+    };
+};
+
+/**
  * ==============================================================================
  * 1. AUTHENTICATION SERVICE (LOGIN)
  * ==============================================================================
@@ -202,59 +233,56 @@ export const createProject = async (formData: any): Promise<TeammateMatch[]> => 
 
 /**
  * ==============================================================================
- * 5. GET PROJECTS (COLLAB FEED)
+ * 5. GET MY PROJECTS (MY PROJECTS TAB)
  * ==============================================================================
+ * Fetches projects created by the logged-in user.
+ * BACKEND INTEGRATION: @GetMapping("/projects") returns List<Project> for current user.
  */
-export const getProjects = async (): Promise<Opportunity[]> => {
+export const getMyProjects = async (): Promise<Opportunity[]> => {
     const token = localStorage.getItem('token');
     if (!token) throw new Error("Authentication required.");
 
     try {
         const response = await fetch(`${API_URL}/projects`, {
             method: 'GET',
-            headers: {
-                'Authorization': `Bearer ${token}`
-            }
+            headers: { 'Authorization': `Bearer ${token}` }
         });
 
-        if (!response.ok) {
-            throw new Error(`Failed to fetch projects: ${response.status}`);
-        }
+        if (!response.ok) throw new Error(`Failed to fetch my projects: ${response.status}`);
 
         const data = await response.json();
-        console.log("[API] Fetched projects:", data);
-
-        // SAFE MAPPING to prevent UI crashes
-        return data.map((item: any) => {
-            // Helper to process skills which might be array OR comma-separated string
-            let skills: string[] = [];
-            if (Array.isArray(item.requiredSkills)) {
-                skills = item.requiredSkills;
-            } else if (typeof item.requiredSkills === 'string') {
-                skills = item.requiredSkills.split(',').map((s:string) => s.trim());
-            } else if (Array.isArray(item.technologies)) {
-                skills = item.technologies;
-            }
-
-            return {
-                id: item.id?.toString() || Math.random().toString(),
-                title: item.title || "Untitled Project",
-                description: item.description || "No description provided.",
-                type: item.type || "PROJECT", 
-                subType: item.subType || undefined,
-                technologies: skills, 
-                // Handle postedBy safely
-                postedBy: typeof item.postedBy === 'object' 
-                    ? (item.postedBy?.fullName || item.postedBy?.email || 'Anonymous') 
-                    : (item.postedBy || 'Anonymous'),
-                date: item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Recently',
-                isPublic: (item.visibility === 'PUBLIC') || item.isPublic === true, 
-                githubUrl: item.githubRepo || item.githubUrl
-            };
-        });
+        return data.map(mapToFrontendOpportunity);
 
     } catch (error) {
-        console.error("Get Projects Failed:", error);
+        console.error("Get My Projects Failed:", error);
+        return [];
+    }
+}
+
+/**
+ * ==============================================================================
+ * 6. GET EXPLORE PROJECTS (GLOBAL EXPLORE TAB)
+ * ==============================================================================
+ * Fetches ALL projects from the database (public ones).
+ * BACKEND INTEGRATION: Create @GetMapping("/projects/explore") in Spring Boot.
+ */
+export const getExploreProjects = async (): Promise<Opportunity[]> => {
+    const token = localStorage.getItem('token');
+    if (!token) throw new Error("Authentication required.");
+
+    try {
+        const response = await fetch(`${API_URL}/projects/explore`, {
+            method: 'GET',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        if (!response.ok) throw new Error(`Failed to fetch explore feed: ${response.status}`);
+
+        const data = await response.json();
+        return data.map(mapToFrontendOpportunity);
+
+    } catch (error) {
+        console.error("Get Explore Projects Failed:", error);
         return [];
     }
 }

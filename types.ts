@@ -1,3 +1,4 @@
+
 // types.ts
 
 // Represents the parsed JSON data returned by the profile endpoint
@@ -15,7 +16,8 @@ export enum AppView {
 // Enum for Dashboard internal navigation
 export enum DashboardTab {
   PROFILE = 'PROFILE',
-  COLLAB = 'COLLAB',
+  MY_PROJECTS = 'MY_PROJECTS', // Renamed from COLLAB
+  EXPLORE = 'EXPLORE',         // New Global Feed
   UPLOAD = 'UPLOAD',
   POST = 'POST',
   HOF = 'HOF'
