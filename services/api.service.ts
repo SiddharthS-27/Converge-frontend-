@@ -1,4 +1,4 @@
-import { ParsedProfile } from '../types';
+import { ParsedProfile, TeammateMatch, Opportunity } from '../types';
 
 // ==============================================================================
 // CONFIGURATION
@@ -138,7 +138,6 @@ export const getProfile = async (): Promise<ParsedProfile> => {
     }
 
     if (!response.ok) {
-      // Attempt to read error text if available, otherwise default to status
       let errMsg = `Failed to fetch profile. Status: ${response.status}`;
       try {
           const text = await response.text();
@@ -147,18 +146,117 @@ export const getProfile = async (): Promise<ParsedProfile> => {
       throw new Error(errMsg);
     }
 
-    // The backend returns the raw JSON profile structure
     const data = await response.json();
     return data;
 
   } catch (error: any) {
     console.error('Profile Service Error:', error);
-    
-    // Detect typical Browser CORS error message (which shows as a generic TypeError or NetworkError)
     if (error.name === 'TypeError' && error.message === 'Failed to fetch') {
         throw new Error("Network Error: Could not connect to Backend. \nPOSSIBLE CAUSE: Backend is blocking CORS requests. Check if 'Authorization' header is allowed in Spring Boot.");
     }
-    
     throw error;
   }
 };
+
+/**
+ * ==============================================================================
+ * 4. POST OPPORTUNITY & GET MATCHES (MOCK)
+ * ==============================================================================
+ * Simulates sending opportunity data to backend ML model and receiving matches.
+ */
+export const postOpportunity = async (data: any): Promise<TeammateMatch[]> => {
+    // In a real app, this would be a POST request to /api/opportunities
+    // const response = await fetch(`${API_URL}/opportunities`, ...);
+    
+    console.log("[Opportunity Service] Posting opportunity...", data);
+
+    // Simulate Network Delay
+    await new Promise(resolve => setTimeout(resolve, 2000));
+
+    // MOCK RESPONSE: ML Algorithm Results
+    return [
+        {
+            id: '1',
+            name: 'Alex Chen',
+            year: '3',
+            department: 'Computer Science',
+            regNo: '21BCE1045',
+            matchScore: 98,
+        },
+        {
+            id: '2',
+            name: 'Sarah Miller',
+            year: '4',
+            department: 'Data Science',
+            regNo: '20BDS0092',
+            matchScore: 89,
+        },
+        {
+            id: '3',
+            name: 'Rahul Gupta',
+            year: '2',
+            department: 'Electronics',
+            regNo: '22ECE0551',
+            matchScore: 76,
+        }
+    ];
+};
+
+/**
+ * ==============================================================================
+ * 5. GET COLLAB FEED (MOCK)
+ * ==============================================================================
+ * Fetches the list of open opportunities.
+ */
+export const getOpportunities = async (): Promise<Opportunity[]> => {
+    // Simulate Network Delay
+    await new Promise(resolve => setTimeout(resolve, 800));
+
+    // MOCK DATA
+    return [
+        {
+            id: '101',
+            title: 'Autonomous Drone Navigation',
+            description: 'Building a SLAM-based navigation system for indoor drones using ROS2 and Python.',
+            type: 'PROJECT',
+            technologies: ['ROS2', 'Python', 'Computer Vision'],
+            postedBy: 'Robotics Club',
+            date: '2d ago',
+            isPublic: true,
+            githubUrl: 'https://github.com/example/drone'
+        },
+        {
+            id: '102',
+            title: 'Quantum Cryptography Research',
+            description: 'Looking for RA to help simulate QKD protocols. Strong math background required.',
+            type: 'RESEARCH',
+            technologies: ['Python', 'Linear Algebra', 'Qiskit'],
+            postedBy: 'Dr. Emily Vance',
+            date: '5d ago',
+            isPublic: true
+        },
+        {
+            id: '103',
+            title: 'Campus Food Delivery App',
+            description: 'Open source initiative to map delivery routes across campus efficiently.',
+            type: 'OPEN_SOURCE',
+            subType: 'CAMPUS',
+            technologies: ['Flutter', 'Firebase', 'Google Maps API'],
+            postedBy: 'DevSoc',
+            date: '1w ago',
+            isPublic: true,
+            githubUrl: 'https://github.com/devsoc/food-app'
+        },
+         {
+            id: '104',
+            title: 'TensorFlow Contribution',
+            description: 'Working group to submit PRs to TensorFlow core regarding optimization.',
+            type: 'OPEN_SOURCE',
+            subType: 'EXTERNAL',
+            technologies: ['C++', 'Python', 'ML'],
+            postedBy: 'AI Guild',
+            date: '3d ago',
+            isPublic: true
+        }
+    ];
+}

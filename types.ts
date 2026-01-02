@@ -1,7 +1,6 @@
 // types.ts
 
 // Represents the parsed JSON data returned by the profile endpoint
-// Since the backend returns a raw String of JSON or a map, we parse it into this structure.
 export interface ParsedProfile {
   [key: string]: any;
 }
@@ -11,4 +10,40 @@ export enum AppView {
   LOGIN = 'LOGIN',
   SIGNUP = 'SIGNUP',
   DASHBOARD = 'DASHBOARD'
+}
+
+// Enum for Dashboard internal navigation
+export enum DashboardTab {
+  PROFILE = 'PROFILE',
+  COLLAB = 'COLLAB',
+  UPLOAD = 'UPLOAD',
+  POST = 'POST',
+  HOF = 'HOF'
+}
+
+// Types for the "Post Opportunity" feature
+export type OpportunityType = 'PROJECT' | 'RESEARCH' | 'OPEN_SOURCE';
+
+export interface TeammateMatch {
+  id: string;
+  name: string;
+  year: string;
+  department: string;
+  regNo: string;
+  matchScore: number; // 0-100
+  profilePicUrl?: string;
+}
+
+// Types for the "Collab" feed
+export interface Opportunity {
+  id: string;
+  title: string;
+  description: string;
+  type: OpportunityType;
+  subType?: 'EXTERNAL' | 'CAMPUS'; // For Open Source
+  technologies: string[];
+  postedBy: string;
+  date: string;
+  isPublic: boolean;
+  githubUrl?: string;
 }
