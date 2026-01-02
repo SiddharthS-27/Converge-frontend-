@@ -4,7 +4,7 @@ import { ChatbotRequestDTO, ChatbotResponseDTO, ParsedProfile } from '../types';
 // CONFIGURATION
 // ==============================================================================
 // Matches the @RequestMapping("/api") in your Java Controllers.
-const API_BASE_URL = 'http://localhost:8080/api';
+const API_BASE_URL = 'http://localhost:8080/auth';
 
 /**
  * ==============================================================================
