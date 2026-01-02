@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { getProfile } from '../services/api.service';
 import { ParsedProfile } from '../types';
-import { Hexagon, LogOut, Terminal, Layers, Server, User, AlertTriangle, RefreshCw } from 'lucide-react';
+import { Hexagon, LogOut, Terminal, Layers, Server, User, AlertTriangle, RefreshCw, ShieldAlert } from 'lucide-react';
 
 interface DashboardProps {
   onLogout: () => void;
@@ -114,13 +114,24 @@ export const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
                         <p className="font-mono text-sm">Fetching Node Data...</p>
                     </div>
                 ) : error ? (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center text-red-400 p-8 text-center">
+                    <div className="absolute inset-0 flex flex-col items-center justify-center text-red-400 p-8 text-center z-20">
                         <div className="bg-red-500/10 p-4 rounded-full mb-4 border border-red-500/20">
                             <AlertTriangle className="w-8 h-8" />
                         </div>
                         <h4 className="font-medium text-lg text-white mb-2">Connection Error</h4>
-                        <p className="text-sm opacity-80 max-w-md mb-6">{error}</p>
+                        <p className="text-sm opacity-80 max-w-md mb-6 whitespace-pre-wrap">{error}</p>
                         
+                        {(error.includes("CORS") || error.includes("403")) && (
+                           <div className="bg-black/30 p-4 rounded-lg text-left max-w-md mb-6 border border-slate-700">
+                              <h5 className="flex items-center text-xs font-bold text-amber-400 uppercase tracking-wider mb-2">
+                                <ShieldAlert className="w-3 h-3 mr-1" /> Developer Hint
+                              </h5>
+                              <p className="text-xs text-slate-400 font-mono">
+                                The Backend is blocking the 'Authorization' header. Add <span className="text-slate-200">.allowedHeaders("Authorization")</span> to your Spring Boot CORS config.
+                              </p>
+                           </div>
+                        )}
+
                         <button 
                             onClick={loadProfile}
                             className="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg transition-colors text-sm font-medium border border-slate-700"

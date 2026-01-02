@@ -116,17 +116,25 @@ export const getProfile = async (): Promise<ParsedProfile> => {
         throw new Error("No access token found. Please login again.");
     }
 
+    console.log("[Profile Service] Fetching profile with token...");
+
     const response = await fetch(`${API_URL}/profile`, {
       method: 'GET',
+      mode: 'cors', // Explicitly request CORS
       headers: {
-        // Only send Authorization. Content-Type is not needed for GET and can cause CORS errors.
         'Authorization': `Bearer ${token}`
       }
     });
 
+    // Handle 401/403 specifically
     if (response.status === 401 || response.status === 403) {
-        localStorage.removeItem('token');
-        throw new Error("Session expired. Please login again.");
+        console.error(`[Profile Service] Access Denied (${response.status}). This might be an invalid token OR a CORS configuration issue on the backend.`);
+        // Don't auto-remove token on 403 immediately as it might be a CORS misconfig, not a bad token
+        if (response.status === 401) {
+             localStorage.removeItem('token');
+             throw new Error("Session expired. Please login again.");
+        }
+        throw new Error("Access Denied (403). Backend rejected the request. Check Backend CORS logs.");
     }
 
     if (!response.ok) {
@@ -143,8 +151,14 @@ export const getProfile = async (): Promise<ParsedProfile> => {
     const data = await response.json();
     return data;
 
-  } catch (error) {
+  } catch (error: any) {
     console.error('Profile Service Error:', error);
+    
+    // Detect typical Browser CORS error message (which shows as a generic TypeError or NetworkError)
+    if (error.name === 'TypeError' && error.message === 'Failed to fetch') {
+        throw new Error("Network Error: Could not connect to Backend. \nPOSSIBLE CAUSE: Backend is blocking CORS requests. Check if 'Authorization' header is allowed in Spring Boot.");
+    }
+    
     throw error;
   }
 };
