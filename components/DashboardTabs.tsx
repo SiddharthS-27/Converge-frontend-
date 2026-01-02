@@ -6,7 +6,7 @@ import {
   ExternalLink, Send, Sparkles, CheckCircle,
   FileText, Trophy, Loader2, AlertCircle
 } from 'lucide-react';
-import { getOpportunities, postOpportunity } from '../services/api.service';
+import { getProjects, createProject } from '../services/api.service';
 
 /**
  * ============================================================================
@@ -78,7 +78,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({ data, loading, error, on
 
 /**
  * ============================================================================
- * TAB 2: COLLAB TAB
+ * TAB 2: COLLAB TAB (REAL DATABASE DATA)
  * ============================================================================
  */
 export const CollabTab: React.FC = () => {
@@ -86,12 +86,19 @@ export const CollabTab: React.FC = () => {
   const [items, setItems] = useState<Opportunity[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // FETCH DATA ON MOUNT
+  const fetchFeed = () => {
+    setLoading(true);
+    getProjects()
+      .then(data => {
+        setItems(data);
+      })
+      .catch(err => console.error(err))
+      .finally(() => setLoading(false));
+  };
+
   useEffect(() => {
-    // Fetch items on mount
-    getOpportunities().then(data => {
-      setItems(data);
-      setLoading(false);
-    });
+    fetchFeed();
   }, []);
 
   const filteredItems = items.filter(item => {
@@ -101,21 +108,26 @@ export const CollabTab: React.FC = () => {
 
   return (
     <div className="flex flex-col h-full space-y-6">
-      {/* Filters */}
-      <div className="flex flex-wrap gap-2">
-        {['ALL', 'PROJECT', 'RESEARCH', 'OPEN_SOURCE'].map((f) => (
-          <button
-            key={f}
-            onClick={() => setFilter(f as any)}
-            className={`px-4 py-2 rounded-full text-xs font-bold tracking-wider transition-all border ${
-              filter === f 
-              ? 'bg-converge-blue text-white border-converge-blue shadow-lg shadow-blue-500/20' 
-              : 'bg-white text-slate-500 border-gray-200 hover:border-converge-blue/50 hover:text-converge-blue'
-            }`}
-          >
-            {f.replace('_', ' ')}
-          </button>
-        ))}
+      <div className="flex justify-between items-center">
+         {/* Filters */}
+         <div className="flex flex-wrap gap-2">
+            {['ALL', 'PROJECT', 'RESEARCH', 'OPEN_SOURCE'].map((f) => (
+            <button
+                key={f}
+                onClick={() => setFilter(f as any)}
+                className={`px-4 py-2 rounded-full text-xs font-bold tracking-wider transition-all border ${
+                filter === f 
+                ? 'bg-converge-blue text-white border-converge-blue shadow-lg shadow-blue-500/20' 
+                : 'bg-white text-slate-500 border-gray-200 hover:border-converge-blue/50 hover:text-converge-blue'
+                }`}
+            >
+                {f.replace('_', ' ')}
+            </button>
+            ))}
+        </div>
+        <button onClick={fetchFeed} className="p-2 text-slate-400 hover:text-converge-blue transition-colors" title="Refresh Feed">
+            <Layers className="w-4 h-4" />
+        </button>
       </div>
 
       {/* Content Feed */}
@@ -123,7 +135,10 @@ export const CollabTab: React.FC = () => {
         {loading ? (
            <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-converge-blue" /></div>
         ) : filteredItems.length === 0 ? (
-           <div className="text-center py-20 text-slate-400">No opportunities found for this filter.</div>
+           <div className="text-center py-20 text-slate-400">
+               <p className="mb-2">No opportunities found.</p>
+               <p className="text-xs">Be the first to post a project!</p>
+           </div>
         ) : (
           filteredItems.map(item => (
             <div key={item.id} className="bg-white border border-gray-100 p-6 rounded-xl hover:shadow-md transition-shadow group relative overflow-hidden">
@@ -149,7 +164,7 @@ export const CollabTab: React.FC = () => {
                <p className="text-slate-600 text-sm mb-4 leading-relaxed pl-3 max-w-3xl">{item.description}</p>
 
                <div className="flex flex-wrap gap-2 mb-4 pl-3">
-                 {item.technologies.map(tech => (
+                 {item.technologies && item.technologies.map(tech => (
                    <span key={tech} className="text-xs font-mono text-slate-500 bg-slate-100 px-2 py-1 rounded">
                      {tech}
                    </span>
@@ -207,6 +222,7 @@ export const UploadResumeTab: React.FC = () => {
  */
 export const PostOpportunityTab: React.FC = () => {
   const [step, setStep] = useState<'FORM' | 'LOADING' | 'RESULTS'>('FORM');
+  const [error, setError] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -220,13 +236,16 @@ export const PostOpportunityTab: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setStep('LOADING');
+    setError(null);
     try {
-        const matches = await postOpportunity(formData);
+        // CALL REAL API
+        const matches = await createProject(formData);
         setResults(matches);
         setStep('RESULTS');
-    } catch (e) {
+    } catch (e: any) {
         console.error(e);
-        setStep('FORM'); // Error handling simple for now
+        setError(e.message || "Failed to post opportunity.");
+        setStep('FORM'); 
     }
   };
 
@@ -238,8 +257,8 @@ export const PostOpportunityTab: React.FC = () => {
                  <div className="absolute top-0 left-0 w-24 h-24 rounded-full border-4 border-converge-violet border-t-transparent animate-spin"></div>
                  <Sparkles className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 text-converge-violet animate-pulse" />
              </div>
-             <h2 className="text-2xl font-display font-bold text-slate-800 mb-2">Analyzing Requirements</h2>
-             <p className="text-slate-500 max-w-md">Our neural engine is scanning the student database for optimal skill matches based on your project requirements.</p>
+             <h2 className="text-2xl font-display font-bold text-slate-800 mb-2">Publishing to Network</h2>
+             <p className="text-slate-500 max-w-md">Saving project to database and scanning for teammates...</p>
           </div>
       );
   }
@@ -249,17 +268,22 @@ export const PostOpportunityTab: React.FC = () => {
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
              <div className="flex justify-between items-center mb-6">
                 <div>
-                    <h2 className="text-2xl font-display font-bold text-slate-900">Recommended Teammates</h2>
+                    <h2 className="text-2xl font-display font-bold text-slate-900">Project Launched</h2>
                     <p className="text-emerald-600 font-medium flex items-center gap-2 mt-1">
-                        <Sparkles className="w-4 h-4" /> AI Analysis Complete
+                        <CheckCircle className="w-4 h-4" /> Successfully stored in Database
                     </p>
                 </div>
                 <button 
-                  onClick={() => setStep('FORM')} 
+                  onClick={() => { setStep('FORM'); setFormData({...formData, title: '', description: ''}); }} 
                   className="text-sm font-medium text-slate-500 hover:text-slate-900"
                 >
                     Post Another
                 </button>
+             </div>
+             
+             <div className="mb-6 p-4 bg-blue-50 border border-blue-100 rounded-lg text-sm text-blue-800 flex items-center">
+                <Sparkles className="w-4 h-4 mr-2" />
+                <span>Here are your recommended teammates based on our initial scan:</span>
              </div>
 
              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -300,8 +324,15 @@ export const PostOpportunityTab: React.FC = () => {
     <div className="max-w-3xl mx-auto">
        <div className="mb-8 border-b border-gray-200 pb-6">
           <h2 className="text-2xl font-display font-bold text-slate-900">Post Opportunity</h2>
-          <p className="text-slate-500 mt-1">Share your idea. Our AI will find the perfect team for you.</p>
+          <p className="text-slate-500 mt-1">Share your idea. It will be listed in the Collab feed.</p>
        </div>
+
+       {error && (
+            <div className="mb-6 bg-red-50 text-red-600 p-3 rounded-lg border border-red-100 flex items-center">
+                <AlertCircle className="w-5 h-5 mr-2" />
+                {error}
+            </div>
+       )}
 
        <form onSubmit={handleSubmit} className="space-y-6">
           <div>

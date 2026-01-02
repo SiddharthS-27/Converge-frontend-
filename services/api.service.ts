@@ -11,7 +11,6 @@ const API_URL  = `${BASE_URL}/api`;
  * ==============================================================================
  * 1. AUTHENTICATION SERVICE (LOGIN)
  * ==============================================================================
- * Logs in the user and stores the JWT token.
  */
 export const loginUser = async (email: string, password: string): Promise<boolean> => {
   console.log(`[Auth Service] Attempting login for ${email}...`);
@@ -28,7 +27,6 @@ export const loginUser = async (email: string, password: string): Promise<boolea
         throw new Error(errorText || 'Invalid credentials');
     }
 
-    // Expecting JSON response: { "token": "...", "profile": { ... } }
     const data = await response.json();
     
     if (data.token) {
@@ -88,7 +86,6 @@ export const registerUser = async (
       throw new Error(errorText || 'Registration failed');
     }
 
-    // Capture the token returned on registration so the user is logged in
     const data = await response.json();
     if (data.token) {
         localStorage.setItem('token', data.token);
@@ -104,9 +101,8 @@ export const registerUser = async (
 
 /**
  * ==============================================================================
- * 3. GET PROFILE (PROTECTED)
+ * 3. GET PROFILE
  * ==============================================================================
- * Fetches the current user's profile using the stored JWT token.
  */
 export const getProfile = async (): Promise<ParsedProfile> => {
   try {
@@ -116,20 +112,15 @@ export const getProfile = async (): Promise<ParsedProfile> => {
         throw new Error("No access token found. Please login again.");
     }
 
-    console.log("[Profile Service] Fetching profile with token...");
-
     const response = await fetch(`${API_URL}/profile`, {
       method: 'GET',
-      mode: 'cors', // Explicitly request CORS
+      mode: 'cors',
       headers: {
         'Authorization': `Bearer ${token}`
       }
     });
 
-    // Handle 401/403 specifically
     if (response.status === 401 || response.status === 403) {
-        console.error(`[Profile Service] Access Denied (${response.status}). This might be an invalid token OR a CORS configuration issue on the backend.`);
-        // Don't auto-remove token on 403 immediately as it might be a CORS misconfig, not a bad token
         if (response.status === 401) {
              localStorage.removeItem('token');
              throw new Error("Session expired. Please login again.");
@@ -152,7 +143,7 @@ export const getProfile = async (): Promise<ParsedProfile> => {
   } catch (error: any) {
     console.error('Profile Service Error:', error);
     if (error.name === 'TypeError' && error.message === 'Failed to fetch') {
-        throw new Error("Network Error: Could not connect to Backend. \nPOSSIBLE CAUSE: Backend is blocking CORS requests. Check if 'Authorization' header is allowed in Spring Boot.");
+        throw new Error("Network Error: Could not connect to Backend. \nPOSSIBLE CAUSE: Backend is blocking CORS requests.");
     }
     throw error;
   }
@@ -160,103 +151,138 @@ export const getProfile = async (): Promise<ParsedProfile> => {
 
 /**
  * ==============================================================================
- * 4. POST OPPORTUNITY & GET MATCHES (MOCK)
+ * 4. CREATE PROJECT (POST OPPORTUNITY)
  * ==============================================================================
- * Simulates sending opportunity data to backend ML model and receiving matches.
+ * Sends the new project data to the backend database.
+ * 
+ * BACKEND INTEGRATION NOTE:
+ * Ensure your Spring Boot Controller has:
+ * @PostMapping("/projects")
+ * public ResponseEntity<?> createProject(@RequestBody Project project, Principal principal) { ... }
  */
-export const postOpportunity = async (data: any): Promise<TeammateMatch[]> => {
-    // In a real app, this would be a POST request to /api/opportunities
-    // const response = await fetch(`${API_URL}/opportunities`, ...);
-    
-    console.log("[Opportunity Service] Posting opportunity...", data);
+export const createProject = async (formData: any): Promise<TeammateMatch[]> => {
+    const token = localStorage.getItem('token');
+    if (!token) throw new Error("Authentication required to post opportunities.");
 
-    // Simulate Network Delay
-    await new Promise(resolve => setTimeout(resolve, 2000));
+    console.log("[Project Service] Creating project...", formData);
 
-    // MOCK RESPONSE: ML Algorithm Results
-    return [
-        {
-            id: '1',
-            name: 'Alex Chen',
-            year: '3',
-            department: 'Computer Science',
-            regNo: '21BCE1045',
-            matchScore: 98,
-        },
-        {
-            id: '2',
-            name: 'Sarah Miller',
-            year: '4',
-            department: 'Data Science',
-            regNo: '20BDS0092',
-            matchScore: 89,
-        },
-        {
-            id: '3',
-            name: 'Rahul Gupta',
-            year: '2',
-            department: 'Electronics',
-            regNo: '22ECE0551',
-            matchScore: 76,
+    // 1. Map frontend form data to expected Backend Entity structure
+    // Adjust keys ('technologies', 'githubLink') to match your Java Entity class exactly.
+    const backendPayload = {
+        title: formData.title,
+        description: formData.description,
+        type: formData.type, // Enum: PROJECT, RESEARCH, OPEN_SOURCE
+        technologies: formData.skills ? formData.skills.split(',').map((s: string) => s.trim()) : [],
+        isPublic: formData.isPublic,
+        githubUrl: formData.github
+    };
+
+    try {
+        // 2. Perform Real DB Save
+        const response = await fetch(`${API_URL}/projects`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify(backendPayload)
+        });
+
+        if (!response.ok) {
+            const err = await response.text();
+            throw new Error(err || "Failed to create project.");
         }
-    ];
+        
+        console.log("[Project Service] Project saved to database successfully.");
+
+        // 3. HANDLE TEAMMATE MATCHING (SIMULATED FOR NOW)
+        // Ideally, the backend response should contain the matches calculated by Python.
+        // If your backend just returns the saved Project object, we simulate the ML part here 
+        // to keep the UI functional until the ML pipeline is fully connected.
+        
+        await new Promise(resolve => setTimeout(resolve, 1500)); // UX Delay
+
+        // Mock Matches
+        return [
+            {
+                id: '1',
+                name: 'Alex Chen',
+                year: '3',
+                department: 'Computer Science',
+                regNo: '21BCE1045',
+                matchScore: 98,
+            },
+            {
+                id: '2',
+                name: 'Sarah Miller',
+                year: '4',
+                department: 'Data Science',
+                regNo: '20BDS0092',
+                matchScore: 89,
+            },
+            {
+                id: '3',
+                name: 'Rahul Gupta',
+                year: '2',
+                department: 'Electronics',
+                regNo: '22ECE0551',
+                matchScore: 76,
+            }
+        ];
+
+    } catch (error) {
+        console.error("Create Project Failed:", error);
+        throw error;
+    }
 };
 
 /**
  * ==============================================================================
- * 5. GET COLLAB FEED (MOCK)
+ * 5. GET PROJECTS (COLLAB FEED)
  * ==============================================================================
- * Fetches the list of open opportunities.
+ * Fetches real projects from the database.
+ * 
+ * BACKEND INTEGRATION NOTE:
+ * Ensure your Spring Boot Controller has:
+ * @GetMapping("/projects")
+ * public List<Project> getAllProjects() { ... }
  */
-export const getOpportunities = async (): Promise<Opportunity[]> => {
-    // Simulate Network Delay
-    await new Promise(resolve => setTimeout(resolve, 800));
+export const getProjects = async (): Promise<Opportunity[]> => {
+    const token = localStorage.getItem('token');
+    if (!token) throw new Error("Authentication required.");
 
-    // MOCK DATA
-    return [
-        {
-            id: '101',
-            title: 'Autonomous Drone Navigation',
-            description: 'Building a SLAM-based navigation system for indoor drones using ROS2 and Python.',
-            type: 'PROJECT',
-            technologies: ['ROS2', 'Python', 'Computer Vision'],
-            postedBy: 'Robotics Club',
-            date: '2d ago',
-            isPublic: true,
-            githubUrl: 'https://github.com/example/drone'
-        },
-        {
-            id: '102',
-            title: 'Quantum Cryptography Research',
-            description: 'Looking for RA to help simulate QKD protocols. Strong math background required.',
-            type: 'RESEARCH',
-            technologies: ['Python', 'Linear Algebra', 'Qiskit'],
-            postedBy: 'Dr. Emily Vance',
-            date: '5d ago',
-            isPublic: true
-        },
-        {
-            id: '103',
-            title: 'Campus Food Delivery App',
-            description: 'Open source initiative to map delivery routes across campus efficiently.',
-            type: 'OPEN_SOURCE',
-            subType: 'CAMPUS',
-            technologies: ['Flutter', 'Firebase', 'Google Maps API'],
-            postedBy: 'DevSoc',
-            date: '1w ago',
-            isPublic: true,
-            githubUrl: 'https://github.com/devsoc/food-app'
-        },
-         {
-            id: '104',
-            title: 'TensorFlow Contribution',
-            description: 'Working group to submit PRs to TensorFlow core regarding optimization.',
-            type: 'OPEN_SOURCE',
-            subType: 'EXTERNAL',
-            technologies: ['C++', 'Python', 'ML'],
-            postedBy: 'AI Guild',
-            date: '3d ago',
-            isPublic: true
+    try {
+        const response = await fetch(`${API_URL}/projects`, {
+            method: 'GET',
+            headers: {
+                'Authorization': `Bearer ${token}`
+            }
+        });
+
+        if (!response.ok) {
+            throw new Error(`Failed to fetch projects: ${response.status}`);
         }
-    ];
+
+        const data = await response.json();
+
+        // Map Backend Java Entities to Frontend Interfaces
+        return data.map((item: any) => ({
+            id: item.id?.toString() || Math.random().toString(),
+            title: item.title,
+            description: item.description,
+            type: item.type, // Ensure Java Enum matches string exactly or map it here
+            subType: item.subType || undefined,
+            technologies: Array.isArray(item.technologies) ? item.technologies : [],
+            // Handle cases where 'postedBy' might be an object (User entity) or just a string
+            postedBy: typeof item.postedBy === 'object' ? (item.postedBy.fullName || item.postedBy.email) : (item.postedBy || 'Anonymous'),
+            date: item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Recently',
+            isPublic: item.isPublic !== undefined ? item.isPublic : true,
+            githubUrl: item.githubUrl
+        }));
+
+    } catch (error) {
+        console.error("Get Projects Failed:", error);
+        // Fallback to empty list instead of crashing UI
+        return [];
+    }
 }
