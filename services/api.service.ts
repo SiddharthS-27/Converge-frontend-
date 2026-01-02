@@ -28,7 +28,7 @@ export const loginUser = async (email: string, password: string): Promise<boolea
         throw new Error(errorText || 'Invalid credentials');
     }
 
-    // Expecting JSON response: { "token": "..." }
+    // Expecting JSON response: { "token": "...", "profile": { ... } }
     const data = await response.json();
     
     if (data.token) {
@@ -88,7 +88,13 @@ export const registerUser = async (
       throw new Error(errorText || 'Registration failed');
     }
 
-    console.log("[Auth Service] Registration successful.");
+    // Capture the token returned on registration so the user is logged in
+    const data = await response.json();
+    if (data.token) {
+        localStorage.setItem('token', data.token);
+        console.log("[Auth Service] Registration successful. Token stored.");
+    }
+
     return true;
   } catch (error) {
     console.error("Registration failed:", error);
@@ -113,8 +119,8 @@ export const getProfile = async (): Promise<ParsedProfile> => {
     const response = await fetch(`${API_URL}/profile`, {
       method: 'GET',
       headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json'
+        // Only send Authorization. Content-Type is not needed for GET and can cause CORS errors.
+        'Authorization': `Bearer ${token}`
       }
     });
 
@@ -124,7 +130,13 @@ export const getProfile = async (): Promise<ParsedProfile> => {
     }
 
     if (!response.ok) {
-      throw new Error(`Failed to fetch profile. Status: ${response.status}`);
+      // Attempt to read error text if available, otherwise default to status
+      let errMsg = `Failed to fetch profile. Status: ${response.status}`;
+      try {
+          const text = await response.text();
+          if (text) errMsg = text;
+      } catch (e) {}
+      throw new Error(errMsg);
     }
 
     // The backend returns the raw JSON profile structure

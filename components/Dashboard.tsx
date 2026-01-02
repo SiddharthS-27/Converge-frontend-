@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { getProfile } from '../services/api.service';
 import { ParsedProfile } from '../types';
-import { Hexagon, LogOut, Terminal, Layers, Server, User, AlertTriangle } from 'lucide-react';
+import { Hexagon, LogOut, Terminal, Layers, Server, User, AlertTriangle, RefreshCw } from 'lucide-react';
 
 interface DashboardProps {
   onLogout: () => void;
@@ -17,25 +17,26 @@ export const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
   const [error, setError] = useState<string | null>(null);
   const [profileData, setProfileData] = useState<ParsedProfile | null>(null);
 
-  useEffect(() => {
-    const loadProfile = async () => {
-      try {
-        setLoading(true);
-        const data = await getProfile();
-        setProfileData(data);
-      } catch (err: any) {
-        console.error(err);
-        setError(err.message || "Failed to load profile data.");
-        if (err.message.includes("Session expired") || err.message.includes("No access token")) {
-            // Optional: Auto-logout could happen here
-        }
-      } finally {
-        setLoading(false);
+  const loadProfile = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await getProfile();
+      setProfileData(data);
+    } catch (err: any) {
+      console.error(err);
+      setError(err.message || "Failed to load profile data.");
+      if (err.message.includes("Session expired") || err.message.includes("No access token")) {
+          // Optional: Auto-logout could happen here
       }
-    };
-
-    loadProfile();
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    loadProfile();
+  }, [loadProfile]);
 
   const handleLogout = () => {
     localStorage.removeItem('token');
@@ -59,8 +60,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
             </div>
             <div className="flex items-center">
               <div className="hidden md:flex items-center mr-6 text-xs text-slate-400 font-mono gap-1.5">
-                <span className={`w-2 h-2 rounded-full ${loading ? 'bg-amber-400 animate-pulse' : 'bg-emerald-400'}`}></span>
-                System: {loading ? 'SYNCING' : 'ONLINE'}
+                <span className={`w-2 h-2 rounded-full ${loading ? 'bg-amber-400 animate-pulse' : error ? 'bg-red-400' : 'bg-emerald-400'}`}></span>
+                System: {loading ? 'SYNCING' : error ? 'ERROR' : 'ONLINE'}
               </div>
               <button 
                 onClick={handleLogout}
@@ -118,7 +119,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
                             <AlertTriangle className="w-8 h-8" />
                         </div>
                         <h4 className="font-medium text-lg text-white mb-2">Connection Error</h4>
-                        <p className="text-sm opacity-80 max-w-md">{error}</p>
+                        <p className="text-sm opacity-80 max-w-md mb-6">{error}</p>
+                        
+                        <button 
+                            onClick={loadProfile}
+                            className="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg transition-colors text-sm font-medium border border-slate-700"
+                        >
+                            <RefreshCw className="w-4 h-4" /> Retry Connection
+                        </button>
                     </div>
                 ) : profileData ? (
                   <div className="absolute inset-0 overflow-auto custom-scrollbar p-8">
