@@ -13,7 +13,8 @@ import {
   BookOpen, 
   GraduationCap, 
   Signal,
-  FileUp
+  FileUp,
+  CheckCircle
 } from 'lucide-react';
 import { registerUser } from '../services/api.service';
 
@@ -38,7 +39,7 @@ interface SignupPageProps {
  * 
  * FEATURES:
  * - Client-Side PDF Parsing: Uploaded PDFs are processed in the browser to extract text.
- * - JSON Submission: Extracted text is sent as a JSON string to avoid backend Multipart config issues.
+ * - JSON Submission: Extracted text is sent as a JSON string.
  */
 export const SignupPage: React.FC<SignupPageProps> = ({ onSignupSuccess, onNavigateToLogin }) => {
   const [formData, setFormData] = useState({
@@ -114,7 +115,7 @@ export const SignupPage: React.FC<SignupPageProps> = ({ onSignupSuccess, onNavig
       
     } catch (err) {
       console.error("PDF Extraction failed:", err);
-      setError("Failed to parse PDF content. Please try pasting the text manually.");
+      setError("Failed to parse PDF content.");
     } finally {
       setIsProcessingPdf(false);
     }
@@ -145,7 +146,7 @@ export const SignupPage: React.FC<SignupPageProps> = ({ onSignupSuccess, onNavig
     }
 
     if (!resumeText.trim()) {
-      setError("Please upload a resume or paste text to initialize your profile.");
+      setError("Please upload a PDF resume to initialize your profile.");
       setIsLoading(false);
       return;
     }
@@ -430,7 +431,9 @@ export const SignupPage: React.FC<SignupPageProps> = ({ onSignupSuccess, onNavig
                       className={`flex flex-col items-center justify-center w-full h-24 border-2 border-dashed rounded-xl cursor-pointer transition-all duration-200 group
                         ${isProcessingPdf 
                           ? 'bg-blue-50 border-blue-200' 
-                          : 'bg-gray-50 border-gray-200 hover:bg-blue-50 hover:border-converge-blue'
+                          : resumeText 
+                            ? 'bg-emerald-50 border-emerald-200 hover:bg-emerald-100 hover:border-emerald-300'
+                            : 'bg-gray-50 border-gray-200 hover:bg-blue-50 hover:border-converge-blue'
                         }`}
                     >
                       {isProcessingPdf ? (
@@ -438,34 +441,26 @@ export const SignupPage: React.FC<SignupPageProps> = ({ onSignupSuccess, onNavig
                           <Cpu className="w-6 h-6 animate-spin" />
                           <span className="text-xs font-semibold">Extracting Neural Data...</span>
                         </div>
+                      ) : resumeText ? (
+                        <div className="flex flex-col items-center gap-2 text-emerald-600">
+                          <CheckCircle className="w-6 h-6" />
+                          <div className="text-center">
+                            <span className="text-xs font-semibold">Resume Analyzed</span>
+                            <span className="text-[10px] block text-emerald-500">Click to replace file</span>
+                          </div>
+                        </div>
                       ) : (
                         <div className="flex flex-col items-center gap-2 text-slate-400 group-hover:text-converge-blue">
                           <FileUp className="w-6 h-6" />
                           <div className="text-center">
                             <span className="text-xs font-semibold text-slate-600 group-hover:text-converge-blue">Click to Upload PDF</span>
-                            <span className="text-[10px] block text-slate-400">Auto-extracts text to field below</span>
+                            <span className="text-[10px] block text-slate-400">Auto-extracts data for profile</span>
                           </div>
                         </div>
                       )}
                     </label>
                  </div>
-
-                 {/* Text Area (Visible) */}
-                 <div className="relative group">
-                    <div className="absolute top-3 left-3 pointer-events-none">
-                      <FileText className="h-5 w-5 text-gray-400 group-focus-within:text-converge-blue transition-colors" />
-                    </div>
-                    <textarea
-                      name="resumeText"
-                      required
-                      value={resumeText}
-                      onChange={(e) => setResumeText(e.target.value)}
-                      rows={6}
-                      className="block w-full pl-10 pr-3 py-3 border border-gray-200 rounded-xl text-slate-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-converge-blue/20 focus:border-converge-blue transition-all bg-gray-50 focus:bg-white resize-none font-mono text-xs"
-                      placeholder="Extracted resume text will appear here. You can also paste manually."
-                      disabled={isProcessingPdf}
-                    />
-                 </div>
+                 {/* Text Area Removed as per user request */}
               </div>
             </div>
 
