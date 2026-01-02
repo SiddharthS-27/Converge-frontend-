@@ -1,0 +1,74 @@
+# ==============================================================================
+# CONVERGE - PROJECT REQUIREMENTS & DEPENDENCIES
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 1. SYSTEM REQUIREMENTS
+# ------------------------------------------------------------------------------
+# Backend Runtime: Java Development Kit (JDK) 17 or higher
+# Build Tool:      Maven 3.6+
+# Database:        MySQL 8.0+ (Recommended) or PostgreSQL
+# Frontend:        Modern Web Browser (Chrome, Firefox, Edge, Safari)
+
+# ------------------------------------------------------------------------------
+# 2. FRONTEND DEPENDENCIES (Client-Side)
+# ------------------------------------------------------------------------------
+# Note: The current setup uses ES Modules via CDN (ESM.sh). 
+# No 'npm install' is required to run the code provided.
+#
+# Libraries currently in use:
+# - react             @ 19.2.3
+# - react-dom         @ 19.2.3
+# - lucide-react      @ 0.562.0
+# - tailwindcss       @ 3.4.1 (CDN Script)
+
+# ------------------------------------------------------------------------------
+# 3. BACKEND DEPENDENCIES (Spring Boot / Maven)
+# ------------------------------------------------------------------------------
+# To connect the frontend to the backend, ensure your Spring Boot `pom.xml`
+# includes the following dependencies inside the <dependencies> tag:
+
+# --- A. WEB FRAMEWORK ---
+# Required for creating the REST API endpoints (/api/login, /api/parse).
+# Artifact: spring-boot-starter-web
+
+# --- B. DATA PERSISTENCE ---
+# Required for saving Users to the database.
+# Artifact: spring-boot-starter-data-jpa
+
+# --- C. SECURITY ---
+# Required for Password Hashing (BCrypt) and secure headers.
+# Artifact: spring-boot-starter-security
+
+# --- D. DATABASE DRIVER ---
+# Select the driver matching your installed database.
+# Artifact: mysql-connector-j
+# OR
+# Artifact: postgresql
+
+# --- E. UTILITIES (Optional) ---
+# Recommended for cleaner code (Getters/Setters).
+# Artifact: lombok
+
+# ------------------------------------------------------------------------------
+# SAMPLE POM.XML SNIPPET
+# ------------------------------------------------------------------------------
+# <dependencies>
+#     <dependency>
+#         <groupId>org.springframework.boot</groupId>
+#         <artifactId>spring-boot-starter-web</artifactId>
+#     </dependency>
+#     <dependency>
+#         <groupId>org.springframework.boot</groupId>
+#         <artifactId>spring-boot-starter-data-jpa</artifactId>
+#     </dependency>
+#     <dependency>
+#         <groupId>org.springframework.boot</groupId>
+#         <artifactId>spring-boot-starter-security</artifactId>
+#     </dependency>
+#     <dependency>
+#         <groupId>com.mysql</groupId>
+#         <artifactId>mysql-connector-j</artifactId>
+#         <scope>runtime</scope>
+#     </dependency>
+# </dependencies>
