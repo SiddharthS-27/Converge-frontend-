@@ -153,12 +153,10 @@ export const getProfile = async (): Promise<ParsedProfile> => {
  * ==============================================================================
  * 4. CREATE PROJECT (POST OPPORTUNITY)
  * ==============================================================================
- * Sends the new project data to the backend database.
+ * Sends the new project data to the backend database using the specific JSON format.
  * 
  * BACKEND INTEGRATION NOTE:
- * Ensure your Spring Boot Controller has:
- * @PostMapping("/projects")
- * public ResponseEntity<?> createProject(@RequestBody Project project, Principal principal) { ... }
+ * Matches Controller Endpoint: @PostMapping("/projects")
  */
 export const createProject = async (formData: any): Promise<TeammateMatch[]> => {
     const token = localStorage.getItem('token');
@@ -166,15 +164,15 @@ export const createProject = async (formData: any): Promise<TeammateMatch[]> => 
 
     console.log("[Project Service] Creating project...", formData);
 
-    // 1. Map frontend form data to expected Backend Entity structure
-    // Adjust keys ('technologies', 'githubLink') to match your Java Entity class exactly.
+    // 1. Map frontend form data to the EXACT JSON format required by Backend
+    // Format: { title, type, visibility, requiredSkills, githubRepo, description }
     const backendPayload = {
         title: formData.title,
-        description: formData.description,
-        type: formData.type, // Enum: PROJECT, RESEARCH, OPEN_SOURCE
-        technologies: formData.skills ? formData.skills.split(',').map((s: string) => s.trim()) : [],
-        isPublic: formData.isPublic,
-        githubUrl: formData.github
+        type: formData.type, // "PROJECT", "RESEARCH", "OPEN_SOURCE"
+        visibility: formData.isPublic ? "PUBLIC" : "PRIVATE", // Convert boolean to String
+        requiredSkills: formData.skills ? formData.skills.split(',').map((s: string) => s.trim()) : [], // Array of strings
+        githubRepo: formData.github || "", // Handle empty string
+        description: formData.description
     };
 
     try {
@@ -196,9 +194,8 @@ export const createProject = async (formData: any): Promise<TeammateMatch[]> => 
         console.log("[Project Service] Project saved to database successfully.");
 
         // 3. HANDLE TEAMMATE MATCHING (SIMULATED FOR NOW)
-        // Ideally, the backend response should contain the matches calculated by Python.
-        // If your backend just returns the saved Project object, we simulate the ML part here 
-        // to keep the UI functional until the ML pipeline is fully connected.
+        // Ideally, the backend response should contain the matches calculated by the ML model.
+        // We simulate the response here to keep the UI flow intact.
         
         await new Promise(resolve => setTimeout(resolve, 1500)); // UX Delay
 
@@ -243,9 +240,7 @@ export const createProject = async (formData: any): Promise<TeammateMatch[]> => 
  * Fetches real projects from the database.
  * 
  * BACKEND INTEGRATION NOTE:
- * Ensure your Spring Boot Controller has:
- * @GetMapping("/projects")
- * public List<Project> getAllProjects() { ... }
+ * Matches Controller Endpoint: @GetMapping("/projects")
  */
 export const getProjects = async (): Promise<Opportunity[]> => {
     const token = localStorage.getItem('token');
@@ -265,19 +260,24 @@ export const getProjects = async (): Promise<Opportunity[]> => {
 
         const data = await response.json();
 
-        // Map Backend Java Entities to Frontend Interfaces
+        // Map Backend JSON Keys to Frontend Interfaces
+        // We check for both new keys (requiredSkills, githubRepo, visibility) 
+        // and legacy keys just in case.
         return data.map((item: any) => ({
             id: item.id?.toString() || Math.random().toString(),
             title: item.title,
             description: item.description,
-            type: item.type, // Ensure Java Enum matches string exactly or map it here
+            type: item.type, 
             subType: item.subType || undefined,
-            technologies: Array.isArray(item.technologies) ? item.technologies : [],
-            // Handle cases where 'postedBy' might be an object (User entity) or just a string
+            // Map 'requiredSkills' from backend to 'technologies' in frontend
+            technologies: item.requiredSkills || item.technologies || [], 
+            // Handle 'postedBy' object or string
             postedBy: typeof item.postedBy === 'object' ? (item.postedBy.fullName || item.postedBy.email) : (item.postedBy || 'Anonymous'),
             date: item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Recently',
-            isPublic: item.isPublic !== undefined ? item.isPublic : true,
-            githubUrl: item.githubUrl
+            // Map 'visibility' string to boolean
+            isPublic: (item.visibility === 'PUBLIC') || item.isPublic === true, 
+            // Map 'githubRepo' to 'githubUrl'
+            githubUrl: item.githubRepo || item.githubUrl
         }));
 
     } catch (error) {
