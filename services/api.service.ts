@@ -153,10 +153,6 @@ export const getProfile = async (): Promise<ParsedProfile> => {
  * ==============================================================================
  * 4. CREATE PROJECT (POST OPPORTUNITY)
  * ==============================================================================
- * Sends the new project data to the backend database using the specific JSON format.
- * 
- * BACKEND INTEGRATION NOTE:
- * Matches Controller Endpoint: @PostMapping("/projects")
  */
 export const createProject = async (formData: any): Promise<TeammateMatch[]> => {
     const token = localStorage.getItem('token');
@@ -164,19 +160,16 @@ export const createProject = async (formData: any): Promise<TeammateMatch[]> => 
 
     console.log("[Project Service] Creating project...", formData);
 
-    // 1. Map frontend form data to the EXACT JSON format required by Backend
-    // Format: { title, type, visibility, requiredSkills, githubRepo, description }
     const backendPayload = {
         title: formData.title,
-        type: formData.type, // "PROJECT", "RESEARCH", "OPEN_SOURCE"
-        visibility: formData.isPublic ? "PUBLIC" : "PRIVATE", // Convert boolean to String
-        requiredSkills: formData.skills ? formData.skills.split(',').map((s: string) => s.trim()) : [], // Array of strings
-        githubRepo: formData.github || "", // Handle empty string
+        type: formData.type, 
+        visibility: formData.isPublic ? "PUBLIC" : "PRIVATE",
+        requiredSkills: formData.skills ? formData.skills.split(',').map((s: string) => s.trim()) : [],
+        githubRepo: formData.github || "",
         description: formData.description
     };
 
     try {
-        // 2. Perform Real DB Save
         const response = await fetch(`${API_URL}/projects`, {
             method: 'POST',
             headers: {
@@ -192,39 +185,13 @@ export const createProject = async (formData: any): Promise<TeammateMatch[]> => 
         }
         
         console.log("[Project Service] Project saved to database successfully.");
-
-        // 3. HANDLE TEAMMATE MATCHING (SIMULATED FOR NOW)
-        // Ideally, the backend response should contain the matches calculated by the ML model.
-        // We simulate the response here to keep the UI flow intact.
         
-        await new Promise(resolve => setTimeout(resolve, 1500)); // UX Delay
+        await new Promise(resolve => setTimeout(resolve, 1500)); 
 
-        // Mock Matches
         return [
-            {
-                id: '1',
-                name: 'Alex Chen',
-                year: '3',
-                department: 'Computer Science',
-                regNo: '21BCE1045',
-                matchScore: 98,
-            },
-            {
-                id: '2',
-                name: 'Sarah Miller',
-                year: '4',
-                department: 'Data Science',
-                regNo: '20BDS0092',
-                matchScore: 89,
-            },
-            {
-                id: '3',
-                name: 'Rahul Gupta',
-                year: '2',
-                department: 'Electronics',
-                regNo: '22ECE0551',
-                matchScore: 76,
-            }
+            { id: '1', name: 'Alex Chen', year: '3', department: 'Computer Science', regNo: '21BCE1045', matchScore: 98 },
+            { id: '2', name: 'Sarah Miller', year: '4', department: 'Data Science', regNo: '20BDS0092', matchScore: 89 },
+            { id: '3', name: 'Rahul Gupta', year: '2', department: 'Electronics', regNo: '22ECE0551', matchScore: 76 }
         ];
 
     } catch (error) {
@@ -237,10 +204,6 @@ export const createProject = async (formData: any): Promise<TeammateMatch[]> => 
  * ==============================================================================
  * 5. GET PROJECTS (COLLAB FEED)
  * ==============================================================================
- * Fetches real projects from the database.
- * 
- * BACKEND INTEGRATION NOTE:
- * Matches Controller Endpoint: @GetMapping("/projects")
  */
 export const getProjects = async (): Promise<Opportunity[]> => {
     const token = localStorage.getItem('token');
@@ -259,30 +222,39 @@ export const getProjects = async (): Promise<Opportunity[]> => {
         }
 
         const data = await response.json();
+        console.log("[API] Fetched projects:", data);
 
-        // Map Backend JSON Keys to Frontend Interfaces
-        // We check for both new keys (requiredSkills, githubRepo, visibility) 
-        // and legacy keys just in case.
-        return data.map((item: any) => ({
-            id: item.id?.toString() || Math.random().toString(),
-            title: item.title,
-            description: item.description,
-            type: item.type, 
-            subType: item.subType || undefined,
-            // Map 'requiredSkills' from backend to 'technologies' in frontend
-            technologies: item.requiredSkills || item.technologies || [], 
-            // Handle 'postedBy' object or string
-            postedBy: typeof item.postedBy === 'object' ? (item.postedBy.fullName || item.postedBy.email) : (item.postedBy || 'Anonymous'),
-            date: item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Recently',
-            // Map 'visibility' string to boolean
-            isPublic: (item.visibility === 'PUBLIC') || item.isPublic === true, 
-            // Map 'githubRepo' to 'githubUrl'
-            githubUrl: item.githubRepo || item.githubUrl
-        }));
+        // SAFE MAPPING to prevent UI crashes
+        return data.map((item: any) => {
+            // Helper to process skills which might be array OR comma-separated string
+            let skills: string[] = [];
+            if (Array.isArray(item.requiredSkills)) {
+                skills = item.requiredSkills;
+            } else if (typeof item.requiredSkills === 'string') {
+                skills = item.requiredSkills.split(',').map((s:string) => s.trim());
+            } else if (Array.isArray(item.technologies)) {
+                skills = item.technologies;
+            }
+
+            return {
+                id: item.id?.toString() || Math.random().toString(),
+                title: item.title || "Untitled Project",
+                description: item.description || "No description provided.",
+                type: item.type || "PROJECT", 
+                subType: item.subType || undefined,
+                technologies: skills, 
+                // Handle postedBy safely
+                postedBy: typeof item.postedBy === 'object' 
+                    ? (item.postedBy?.fullName || item.postedBy?.email || 'Anonymous') 
+                    : (item.postedBy || 'Anonymous'),
+                date: item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Recently',
+                isPublic: (item.visibility === 'PUBLIC') || item.isPublic === true, 
+                githubUrl: item.githubRepo || item.githubUrl
+            };
+        });
 
     } catch (error) {
         console.error("Get Projects Failed:", error);
-        // Fallback to empty list instead of crashing UI
         return [];
     }
 }

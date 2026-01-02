@@ -107,8 +107,8 @@ export const CollabTab: React.FC = () => {
   });
 
   return (
-    <div className="flex flex-col h-full space-y-6">
-      <div className="flex justify-between items-center">
+    <div className="space-y-6 w-full">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
          {/* Filters */}
          <div className="flex flex-wrap gap-2">
             {['ALL', 'PROJECT', 'RESEARCH', 'OPEN_SOURCE'].map((f) => (
@@ -125,19 +125,19 @@ export const CollabTab: React.FC = () => {
             </button>
             ))}
         </div>
-        <button onClick={fetchFeed} className="p-2 text-slate-400 hover:text-converge-blue transition-colors" title="Refresh Feed">
+        <button onClick={fetchFeed} className="p-2 text-slate-400 hover:text-converge-blue transition-colors rounded-full hover:bg-slate-100" title="Refresh Feed">
             <Layers className="w-4 h-4" />
         </button>
       </div>
 
       {/* Content Feed */}
-      <div className="flex-grow overflow-auto custom-scrollbar pr-2 space-y-4 pb-20">
+      <div className="space-y-4 pb-20">
         {loading ? (
            <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-converge-blue" /></div>
         ) : filteredItems.length === 0 ? (
-           <div className="text-center py-20 text-slate-400">
-               <p className="mb-2">No opportunities found.</p>
-               <p className="text-xs">Be the first to post a project!</p>
+           <div className="text-center py-20 text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+               <p className="mb-2 font-medium">No opportunities found.</p>
+               <p className="text-xs">Be the first to post a project in the "Post Opportunity" tab!</p>
            </div>
         ) : (
           filteredItems.map(item => (
@@ -161,11 +161,12 @@ export const CollabTab: React.FC = () => {
                  <span className="text-xs text-slate-400 font-mono">{item.date}</span>
                </div>
 
-               <p className="text-slate-600 text-sm mb-4 leading-relaxed pl-3 max-w-3xl">{item.description}</p>
+               <p className="text-slate-600 text-sm mb-4 leading-relaxed pl-3 max-w-3xl whitespace-pre-line">{item.description}</p>
 
+               {/* Tech Stack - Safely mapped */}
                <div className="flex flex-wrap gap-2 mb-4 pl-3">
-                 {item.technologies && item.technologies.map(tech => (
-                   <span key={tech} className="text-xs font-mono text-slate-500 bg-slate-100 px-2 py-1 rounded">
+                 {Array.isArray(item.technologies) && item.technologies.map((tech, idx) => (
+                   <span key={`${tech}-${idx}`} className="text-xs font-mono text-slate-500 bg-slate-100 px-2 py-1 rounded">
                      {tech}
                    </span>
                  ))}
@@ -173,20 +174,17 @@ export const CollabTab: React.FC = () => {
 
                <div className="flex items-center justify-between border-t border-gray-100 pt-4 mt-2 pl-3">
                  <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
-                    <div className="w-6 h-6 rounded-full bg-gradient-to-br from-slate-200 to-slate-300 flex items-center justify-center text-[10px]">
+                    <div className="w-6 h-6 rounded-full bg-gradient-to-br from-slate-200 to-slate-300 flex items-center justify-center text-[10px] text-slate-600">
                         {item.postedBy.substring(0,2).toUpperCase()}
                     </div>
                     {item.postedBy}
                  </div>
                  <div className="flex gap-3">
                     {item.githubUrl && (
-                      <a href={item.githubUrl} target="_blank" rel="noreferrer" className="text-slate-400 hover:text-black transition-colors">
-                        <Github className="w-4 h-4" />
+                      <a href={item.githubUrl} target="_blank" rel="noreferrer" className="text-slate-400 hover:text-black transition-colors flex items-center gap-1 text-xs font-semibold">
+                        <Github className="w-4 h-4" /> Code
                       </a>
                     )}
-                    <button className="text-xs font-semibold text-converge-blue hover:underline flex items-center">
-                      Details <ExternalLink className="w-3 h-3 ml-1" />
-                    </button>
                  </div>
                </div>
             </div>
