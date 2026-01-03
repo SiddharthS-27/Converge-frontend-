@@ -475,6 +475,25 @@ const MatchResultsView: React.FC<MatchResultsViewProps> = ({ matchData, onSelect
                                     </div>
                                 </div>
                             </div>
+
+                            {/* 
+                                DUMMY CONTACT BUTTON 
+                                Added to allow users to simulate contacting a potential teammate.
+                                Using e.stopPropagation() ensures clicking this button doesn't open the full profile view.
+                            */}
+                            <div className="mt-4 flex justify-end pt-2 border-t border-gray-50">
+                                <button 
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        // Dummy action for now
+                                        console.log(`Contact button clicked for candidate ID: ${match.resume_id}`);
+                                        alert("Contact feature integration pending backend microservice.");
+                                    }}
+                                    className="flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold uppercase tracking-wider rounded-lg transition-colors border border-slate-200"
+                                >
+                                    <Mail className="w-3 h-3" /> Contact Me
+                                </button>
+                            </div>
                         </div>
                     </div>
                 ))}
