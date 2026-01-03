@@ -1,4 +1,4 @@
-import { ParsedProfile, TeammateMatch, Opportunity } from '../types';
+import { ParsedProfile, TeammateMatch, Opportunity, MLMatchResponse } from '../types';
 
 // ==============================================================================
 // CONFIGURATION
@@ -6,6 +6,9 @@ import { ParsedProfile, TeammateMatch, Opportunity } from '../types';
 const BASE_URL = 'http://localhost:8080';
 const AUTH_URL = `${BASE_URL}/auth`;
 const API_URL  = `${BASE_URL}/api`;
+
+// The Django ML Backend URL provided
+const ML_BACKEND_URL = 'https://fundamentally-historiographic-leif.ngrok-free.dev/api/project/match';
 
 /**
  * Helper: Maps Backend JSON to Frontend Opportunity Interface
@@ -184,8 +187,9 @@ export const getProfile = async (): Promise<ParsedProfile> => {
  * ==============================================================================
  * 4. CREATE PROJECT (POST OPPORTUNITY)
  * ==============================================================================
+ * Returns the created project object (containing ID) instead of mock matches.
  */
-export const createProject = async (formData: any): Promise<TeammateMatch[]> => {
+export const createProject = async (formData: any): Promise<any> => {
     const token = localStorage.getItem('token');
     if (!token) throw new Error("Authentication required to post opportunities.");
 
@@ -217,18 +221,54 @@ export const createProject = async (formData: any): Promise<TeammateMatch[]> => 
             throw new Error(err || "Failed to create project.");
         }
         
-        console.log("[Project Service] Project saved to database successfully.");
+        // Return the actual created project from Spring Boot (which has the ID)
+        const createdProject = await response.json();
+        console.log("[Project Service] Project created:", createdProject);
         
-        await new Promise(resolve => setTimeout(resolve, 1500)); 
-
-        return [
-            { id: '1', name: 'Alex Chen', year: '3', department: 'Computer Science', regNo: '21BCE1045', matchScore: 98 },
-            { id: '2', name: 'Sarah Miller', year: '4', department: 'Data Science', regNo: '20BDS0092', matchScore: 89 },
-            { id: '3', name: 'Rahul Gupta', year: '2', department: 'Electronics', regNo: '22ECE0551', matchScore: 76 }
-        ];
+        return createdProject;
 
     } catch (error) {
         console.error("Create Project Failed:", error);
+        throw error;
+    }
+};
+
+/**
+ * ==============================================================================
+ * 4.1. GET TEAMMATE MATCHES (ML BACKEND)
+ * ==============================================================================
+ * Calls the Django ML Microservice to get recommendations.
+ * URL: https://fundamentally-historiographic-leif.ngrok-free.dev/api/project/match/{id}?top=5
+ */
+export const getTeammateMatches = async (projectId: string | number): Promise<MLMatchResponse> => {
+    // Note: We do NOT need the Spring Boot token for the external ML service unless it's proxied.
+    // Based on requirements, we call the ngrok URL directly.
+    
+    // Ensure projectId is valid
+    if (!projectId) throw new Error("Project ID is required for matching.");
+
+    const url = `${ML_BACKEND_URL}/${projectId}/?top=5`;
+    console.log(`[ML Service] Fetching matches from: ${url}`);
+
+    try {
+        // User requested POST method for this specific endpoint
+        const response = await fetch(url, {
+            method: 'POST', 
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        });
+
+        if (!response.ok) {
+            throw new Error(`ML Service Error: ${response.status}`);
+        }
+
+        const data: MLMatchResponse = await response.json();
+        console.log("[ML Service] Matches received:", data);
+        return data;
+
+    } catch (error) {
+        console.error("Failed to fetch teammate matches:", error);
         throw error;
     }
 };

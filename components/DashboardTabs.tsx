@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { ParsedProfile, Opportunity, TeammateMatch } from '../types';
+import { ParsedProfile, Opportunity, TeammateMatch, MLMatchResponse } from '../types';
 import { 
   Terminal, User, Layers, Search, 
   Code, FlaskConical, Globe, Github, 
   ExternalLink, Send, Sparkles, CheckCircle,
   FileText, Trophy, Loader2, AlertCircle, 
-  FolderGit2
+  FolderGit2, ArrowLeft, BarChart
 } from 'lucide-react';
-import { getMyProjects, getExploreProjects, createProject } from '../services/api.service';
+import { getMyProjects, getExploreProjects, createProject, getTeammateMatches } from '../services/api.service';
 
 /**
  * ============================================================================
@@ -80,7 +80,6 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({ data, loading, error, on
 /**
  * ============================================================================
  * COMPONENT: GENERIC PROJECT FEED
- * Reused for both "My Projects" and "Global Explore"
  * ============================================================================
  */
 interface ProjectFeedProps {
@@ -88,9 +87,10 @@ interface ProjectFeedProps {
   fetchFunction: () => Promise<Opportunity[]>;
   emptyMessage: string;
   emptySubMessage?: string;
+  onItemClick?: (item: Opportunity) => void; // Optional click handler
 }
 
-const ProjectFeed: React.FC<ProjectFeedProps> = ({ title, fetchFunction, emptyMessage, emptySubMessage }) => {
+const ProjectFeed: React.FC<ProjectFeedProps> = ({ title, fetchFunction, emptyMessage, emptySubMessage, onItemClick }) => {
   const [filter, setFilter] = useState<'ALL' | 'PROJECT' | 'RESEARCH' | 'OPEN_SOURCE'>('ALL');
   const [items, setItems] = useState<Opportunity[]>([]);
   const [loading, setLoading] = useState(true);
@@ -146,7 +146,11 @@ const ProjectFeed: React.FC<ProjectFeedProps> = ({ title, fetchFunction, emptyMe
            </div>
         ) : (
           filteredItems.map(item => (
-            <div key={item.id} className="bg-white border border-gray-100 p-6 rounded-xl hover:shadow-md transition-shadow group relative overflow-hidden">
+            <div 
+                key={item.id} 
+                onClick={() => onItemClick && onItemClick(item)}
+                className={`bg-white border border-gray-100 p-6 rounded-xl hover:shadow-md transition-all group relative overflow-hidden ${onItemClick ? 'cursor-pointer hover:border-converge-blue/50' : ''}`}
+            >
                <div className={`absolute top-0 left-0 w-1 h-full ${
                  item.type === 'PROJECT' ? 'bg-converge-blue' : 
                  item.type === 'RESEARCH' ? 'bg-converge-violet' : 'bg-converge-emerald'
@@ -166,7 +170,7 @@ const ProjectFeed: React.FC<ProjectFeedProps> = ({ title, fetchFunction, emptyMe
                  <span className="text-xs text-slate-400 font-mono">{item.date}</span>
                </div>
 
-               <p className="text-slate-600 text-sm mb-4 leading-relaxed pl-3 max-w-3xl whitespace-pre-line">{item.description}</p>
+               <p className="text-slate-600 text-sm mb-4 leading-relaxed pl-3 max-w-3xl whitespace-pre-line line-clamp-3">{item.description}</p>
 
                <div className="flex flex-wrap gap-2 mb-4 pl-3">
                  {Array.isArray(item.technologies) && item.technologies.map((tech, idx) => (
@@ -185,7 +189,7 @@ const ProjectFeed: React.FC<ProjectFeedProps> = ({ title, fetchFunction, emptyMe
                  </div>
                  <div className="flex gap-3">
                     {item.githubUrl && (
-                      <a href={item.githubUrl} target="_blank" rel="noreferrer" className="text-slate-400 hover:text-black transition-colors flex items-center gap-1 text-xs font-semibold">
+                      <a href={item.githubUrl} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="text-slate-400 hover:text-black transition-colors flex items-center gap-1 text-xs font-semibold">
                         <Github className="w-4 h-4" /> Code
                       </a>
                     )}
@@ -201,16 +205,181 @@ const ProjectFeed: React.FC<ProjectFeedProps> = ({ title, fetchFunction, emptyMe
 
 /**
  * ============================================================================
+ * COMPONENT: MATCH RESULTS VIEW
+ * Reused for Post Result and My Projects Detail
+ * ============================================================================
+ */
+interface MatchResultsViewProps {
+  matchData: MLMatchResponse;
+}
+
+const MatchResultsView: React.FC<MatchResultsViewProps> = ({ matchData }) => {
+    return (
+        <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-6">
+            
+            {/* Project Metadata Summary */}
+            <div className="bg-slate-50 p-6 rounded-xl border border-slate-200">
+                <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-bold text-slate-800">{matchData.project_metadata.title}</h3>
+                    <span className="text-xs font-mono bg-white border px-2 py-1 rounded text-slate-500">ID: {matchData.project_id}</span>
+                </div>
+                <p className="text-sm text-slate-600 mb-4">{matchData.project_metadata.description}</p>
+                <div className="flex flex-wrap gap-2">
+                    {matchData.project_metadata.required_skills.map(s => (
+                        <span key={s} className="text-[10px] font-bold text-slate-600 bg-slate-200 px-2 py-0.5 rounded">{s}</span>
+                    ))}
+                    {matchData.project_metadata.preferred_technologies.map(s => (
+                        <span key={s} className="text-[10px] font-medium text-slate-500 bg-white border px-2 py-0.5 rounded">{s}</span>
+                    ))}
+                </div>
+            </div>
+
+            <div className="p-4 bg-gradient-to-r from-blue-50 to-violet-50 border border-blue-100 rounded-lg text-sm text-blue-800 flex items-center justify-between">
+                <div className="flex items-center">
+                    <Sparkles className="w-4 h-4 mr-2 text-converge-violet" />
+                    <span><strong>AI Analysis Complete:</strong> Found {matchData.count} candidates from {matchData.stats.total_resumes} resumes.</span>
+                </div>
+                <div className="text-xs font-mono opacity-70">Alpha: {matchData.alpha}</div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4">
+                {matchData.matches.map((match, idx) => (
+                    <div key={match.resume_id} className="bg-white border border-gray-100 p-6 rounded-xl shadow-sm hover:shadow-md transition-all flex flex-col md:flex-row gap-6 items-start relative overflow-hidden">
+                        {idx === 0 && <div className="absolute top-0 right-0 bg-amber-400 text-amber-900 text-[10px] font-bold px-3 py-1 rounded-bl-lg z-10">TOP MATCH</div>}
+                        
+                        {/* Left: Avatar & Score */}
+                        <div className="flex md:flex-col items-center gap-4 md:w-32 shrink-0">
+                            <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 font-bold text-xl border-4 border-slate-50 shadow-inner">
+                                {match.profile.name.substring(0,1)}
+                            </div>
+                            <div className="text-center">
+                                <div className="text-2xl font-bold text-converge-blue">{(match.final_score * 100).toFixed(1)}%</div>
+                                <div className="text-[10px] text-slate-400 uppercase tracking-wide font-bold">Match Score</div>
+                            </div>
+                        </div>
+                        
+                        {/* Right: Details */}
+                        <div className="flex-1 w-full">
+                            <div className="flex justify-between items-start mb-2">
+                                <div>
+                                    <h3 className="font-bold text-slate-900 text-lg">{match.profile.name}</h3>
+                                    <div className="flex items-center gap-2 text-sm text-slate-500">
+                                        <span className="bg-slate-100 px-2 py-0.5 rounded text-xs font-mono">Year {match.profile.year}</span>
+                                        {match.profile.availability && (
+                                            <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${
+                                                match.profile.availability.toLowerCase() === 'high' ? 'bg-emerald-100 text-emerald-700' :
+                                                match.profile.availability.toLowerCase() === 'medium' ? 'bg-amber-100 text-amber-700' :
+                                                'bg-slate-100 text-slate-500'
+                                            }`}>
+                                                {match.profile.availability} Availability
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+                                <button className="p-2 rounded-full bg-slate-50 hover:bg-slate-100 text-slate-400 hover:text-converge-blue transition-colors">
+                                    <ExternalLink className="w-4 h-4" />
+                                </button>
+                            </div>
+
+                            {/* Scoring Breakdown */}
+                            <div className="grid grid-cols-2 gap-4 mt-4 p-4 bg-slate-50 rounded-lg border border-slate-100">
+                                <div>
+                                    <div className="text-[10px] text-slate-400 uppercase font-bold mb-1">Capability (Layer 1)</div>
+                                    <div className="flex items-end gap-2">
+                                        <div className="text-sm font-bold text-slate-700">{(match.layer1_capability.capability_score * 100).toFixed(0)}/100</div>
+                                        <div className="h-1.5 flex-1 bg-gray-200 rounded-full mb-1.5 overflow-hidden">
+                                            <div className="h-full bg-converge-blue" style={{width: `${match.layer1_capability.capability_score * 100}%`}}></div>
+                                        </div>
+                                    </div>
+                                    <div className="text-[10px] text-slate-400 mt-1">
+                                        Skills: {(match.layer1_capability.s_skills * 100).toFixed(0)}% • Semantic: {(match.layer1_capability.s_semantic * 100).toFixed(0)}%
+                                    </div>
+                                </div>
+                                <div>
+                                    <div className="text-[10px] text-slate-400 uppercase font-bold mb-1">Trust (Layer 2)</div>
+                                    <div className="flex items-end gap-2">
+                                        <div className="text-sm font-bold text-slate-700">{(match.layer2_trust.trust_score * 100).toFixed(0)}/100</div>
+                                        <div className="h-1.5 flex-1 bg-gray-200 rounded-full mb-1.5 overflow-hidden">
+                                            <div className="h-full bg-converge-violet" style={{width: `${match.layer2_trust.trust_score * 100}%`}}></div>
+                                        </div>
+                                    </div>
+                                    <div className="text-[10px] text-slate-400 mt-1">
+                                        Reliability: {(match.layer2_trust.s_reliability * 100).toFixed(0)}%
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+/**
+ * ============================================================================
  * TAB 2: MY PROJECTS TAB
  * ============================================================================
  */
 export const MyProjectsTab: React.FC = () => {
+  const [selectedProject, setSelectedProject] = useState<Opportunity | null>(null);
+  const [matchData, setMatchData] = useState<MLMatchResponse | null>(null);
+  const [loadingMatch, setLoadingMatch] = useState(false);
+
+  // When a project is selected, fetch matches
+  useEffect(() => {
+    if (selectedProject) {
+        setLoadingMatch(true);
+        setMatchData(null);
+        // Call Django ML Backend
+        getTeammateMatches(selectedProject.id)
+            .then(data => setMatchData(data))
+            .catch(err => console.error("Failed to load matches for project view", err))
+            .finally(() => setLoadingMatch(false));
+    }
+  }, [selectedProject]);
+
+  // View: Detailed Project View
+  if (selectedProject) {
+      return (
+        <div className="space-y-6">
+            <button 
+                onClick={() => setSelectedProject(null)}
+                className="flex items-center text-sm font-medium text-slate-500 hover:text-converge-blue transition-colors mb-4"
+            >
+                <ArrowLeft className="w-4 h-4 mr-2" /> Back to My Projects
+            </button>
+
+            <div className="flex items-center justify-between">
+                <h2 className="text-2xl font-display font-bold text-slate-900">Project Insights</h2>
+            </div>
+
+            {loadingMatch ? (
+                <div className="flex flex-col items-center justify-center py-20 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                    <Loader2 className="w-8 h-8 animate-spin text-converge-violet mb-4" />
+                    <p className="text-slate-500 font-medium">Querying ML Model...</p>
+                    <p className="text-xs text-slate-400">Fetching embeddings and calculating capability scores</p>
+                </div>
+            ) : matchData ? (
+                <MatchResultsView matchData={matchData} />
+            ) : (
+                <div className="p-8 text-center text-red-500 bg-red-50 rounded-xl">
+                    <AlertCircle className="w-8 h-8 mx-auto mb-2" />
+                    Failed to load analysis data. The ML service might be offline.
+                </div>
+            )}
+        </div>
+      );
+  }
+
+  // View: List View
   return (
     <ProjectFeed 
       title="My Projects"
       fetchFunction={getMyProjects} 
       emptyMessage="You haven't posted any projects yet."
       emptySubMessage="Use the 'Post Opportunity' tab to launch your first project."
+      onItemClick={(project) => setSelectedProject(project)}
     />
   );
 };
@@ -261,28 +430,53 @@ export const PostOpportunityTab: React.FC = () => {
     title: '',
     description: '',
     type: 'PROJECT',
-    skills: '',         // Required Skills
-    preferredTech: '',  // Preferred Technologies
-    domains: '',        // Domains Involved
+    skills: '',         
+    preferredTech: '',  
+    domains: '',        
     github: '',
     isPublic: true
   });
-  const [results, setResults] = useState<TeammateMatch[]>([]);
+  
+  // Stores the ML API response
+  const [mlResults, setMlResults] = useState<MLMatchResponse | null>(null);
+
+  // Reset form when tab loads/reloads
+  useEffect(() => {
+      setStep('FORM');
+      setFormData({
+        title: '',
+        description: '',
+        type: 'PROJECT',
+        skills: '',         
+        preferredTech: '',  
+        domains: '',        
+        github: '',
+        isPublic: true
+      });
+      setMlResults(null);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setStep('LOADING');
     setError(null);
     try {
-        // CALL REAL API
-        // Filter github: if not OPEN_SOURCE, ignore the field value even if state has it
+        // 1. Create Project in Spring Boot
         const finalData = {
            ...formData,
            github: formData.type === 'OPEN_SOURCE' ? formData.github : ''
         };
-        const matches = await createProject(finalData);
-        setResults(matches);
-        setStep('RESULTS');
+        const createdProject = await createProject(finalData);
+        
+        // 2. Call ML Backend with the new Project ID
+        if (createdProject && createdProject.id) {
+             const matches = await getTeammateMatches(createdProject.id);
+             setMlResults(matches);
+             setStep('RESULTS');
+        } else {
+            throw new Error("Project created but ID missing. Cannot fetch matches.");
+        }
+
     } catch (e: any) {
         console.error(e);
         setError(e.message || "Failed to post opportunity.");
@@ -298,13 +492,13 @@ export const PostOpportunityTab: React.FC = () => {
                  <div className="absolute top-0 left-0 w-24 h-24 rounded-full border-4 border-converge-violet border-t-transparent animate-spin"></div>
                  <Sparkles className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 text-converge-violet animate-pulse" />
              </div>
-             <h2 className="text-2xl font-display font-bold text-slate-800 mb-2">Publishing to Network</h2>
-             <p className="text-slate-500 max-w-md">Saving project to database and scanning for teammates...</p>
+             <h2 className="text-2xl font-display font-bold text-slate-800 mb-2">Publishing & Analyzing</h2>
+             <p className="text-slate-500 max-w-md">Saving project to database and querying Neural Matching Engine...</p>
           </div>
       );
   }
 
-  if (step === 'RESULTS') {
+  if (step === 'RESULTS' && mlResults) {
       return (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
              <div className="flex justify-between items-center mb-6">
@@ -322,41 +516,8 @@ export const PostOpportunityTab: React.FC = () => {
                 </button>
              </div>
              
-             <div className="mb-6 p-4 bg-blue-50 border border-blue-100 rounded-lg text-sm text-blue-800 flex items-center">
-                <Sparkles className="w-4 h-4 mr-2" />
-                <span>Here are your recommended teammates based on our initial scan:</span>
-             </div>
-
-             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {results.map((person, idx) => (
-                    <div key={person.id} className="bg-white border border-gray-100 p-6 rounded-xl shadow-sm hover:shadow-md transition-all flex gap-4 items-start relative overflow-hidden">
-                        {idx === 0 && <div className="absolute top-0 right-0 bg-amber-400 text-amber-900 text-[10px] font-bold px-2 py-1 rounded-bl-lg">TOP MATCH</div>}
-                        
-                        <div className="w-14 h-14 rounded-full bg-slate-200 flex-shrink-0 flex items-center justify-center text-slate-500 font-bold text-lg border-2 border-white shadow-sm">
-                            {person.name.substring(0,1)}
-                        </div>
-                        
-                        <div className="flex-1">
-                            <h3 className="font-bold text-slate-900 text-lg">{person.name}</h3>
-                            <div className="text-sm text-slate-500 mb-1">{person.regNo}</div>
-                            <div className="text-xs font-mono text-slate-400 mb-3">
-                                Year {person.year} • {person.department}
-                            </div>
-                            
-                            <div className="flex items-center gap-3">
-                                <div className="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
-                                    <div className="h-full bg-gradient-to-r from-converge-blue to-converge-violet" style={{width: `${person.matchScore}%`}}></div>
-                                </div>
-                                <span className="text-sm font-bold text-converge-violet">{person.matchScore}% Match</span>
-                            </div>
-                        </div>
-
-                        <button className="absolute bottom-4 right-4 p-2 rounded-full bg-slate-50 hover:bg-slate-100 text-slate-400 hover:text-converge-blue transition-colors">
-                            <ExternalLink className="w-4 h-4" />
-                        </button>
-                    </div>
-                ))}
-             </div>
+             {/* Reuse the result view component */}
+             <MatchResultsView matchData={mlResults} />
           </div>
       );
   }
