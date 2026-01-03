@@ -166,7 +166,7 @@ export const registerUser = async (
 
 /**
  * ==============================================================================
- * 3. GET PROFILE (LOGGED IN USER)
+ * 3. GET PROFILE (CURRENT USER)
  * ==============================================================================
  */
 export const getProfile = async (): Promise<ParsedProfile> => {
@@ -216,33 +216,34 @@ export const getProfile = async (): Promise<ParsedProfile> => {
 
 /**
  * ==============================================================================
- * 3.1. GET SPECIFIC USER PROFILE (BY ID)
+ * 3.1 GET USER PROFILE BY ID
  * ==============================================================================
- * Used to fetch teammate details and resume PDF.
- * Expects backend to return { ...profileData, resumePdf: "base64string..." }
+ * Fetches the public profile details of a specific user.
+ * Used for the "Teammate Detail View".
  */
 export const getUserProfileById = async (userId: string | number): Promise<ParsedProfile> => {
     const token = localStorage.getItem('token');
     if (!token) throw new Error("Authentication required.");
 
     try {
-        // Assuming endpoint follows REST standard: /api/profile/{id}
+        // We assume the backend exposes a specific endpoint for fetching other users by ID.
+        // If not, this needs to match the actual backend implementation (e.g., /api/users/{id})
         const response = await fetch(`${API_URL}/profile/${userId}`, {
             method: 'GET',
             headers: { 'Authorization': `Bearer ${token}` }
         });
 
         if (!response.ok) {
-            throw new Error(`Failed to fetch teammate profile: ${response.status}`);
+            throw new Error(`Failed to fetch user profile: ${response.status}`);
         }
 
         const data = await response.json();
         return data;
     } catch (error) {
-        console.error("Get User Profile Failed:", error);
+        console.error(`Get User Profile (${userId}) Failed:`, error);
         throw error;
     }
-}
+};
 
 /**
  * ==============================================================================

@@ -206,8 +206,9 @@ const ProjectFeed: React.FC<ProjectFeedProps> = ({ title, fetchFunction, emptyMe
 
 /**
  * ============================================================================
- * COMPONENT: TEAMMATE DETAIL VIEW (NEW)
- * Displays full profile and PDF resume.
+ * COMPONENT: TEAMMATE DETAIL VIEW
+ * Displays full profile details of a selected candidate.
+ * Fetches data via getUserProfileById(id)
  * ============================================================================
  */
 interface TeammateDetailViewProps {
@@ -222,7 +223,7 @@ const TeammateDetailView: React.FC<TeammateDetailViewProps> = ({ userId, onBack 
 
     useEffect(() => {
         setLoading(true);
-        // Fetch detailed profile using ID from the Match response (matches resume_id)
+        // Fetch detailed profile using ID from the Match response
         getUserProfileById(userId)
             .then(data => setProfile(data))
             .catch(err => {
@@ -251,15 +252,9 @@ const TeammateDetailView: React.FC<TeammateDetailViewProps> = ({ userId, onBack 
         );
     }
 
-    // Determine if we have a PDF string (Base64)
-    // Backend should return 'resumePdf' field containing Base64 string without data URI prefix usually, 
-    // or we might need to append it.
-    const hasPdf = !!profile.resumePdf || !!profile.resumeText; // Fallback to text if needed, but we focus on PDF.
-    
-    // Helper to format Base64 PDF for iframe source
+    // PDF Helper
     const getPdfSrc = () => {
         if (profile.resumePdf) {
-            // Check if it already has the prefix
             if (profile.resumePdf.startsWith('data:application/pdf')) {
                 return profile.resumePdf;
             }
@@ -325,11 +320,11 @@ const TeammateDetailView: React.FC<TeammateDetailViewProps> = ({ userId, onBack 
                     </div>
                 </div>
 
-                {/* Right Column: PDF Resume Viewer */}
+                {/* Right Column: PDF Resume Viewer (if available) or extracted text */}
                 <div className="lg:col-span-2 bg-slate-800 rounded-xl border border-slate-700 flex flex-col overflow-hidden relative">
                     <div className="p-3 bg-slate-900 border-b border-slate-700 flex justify-between items-center text-slate-400">
                         <span className="text-xs font-mono flex items-center gap-2">
-                            <FileText className="w-4 h-4" /> RESUME_PREVIEW.PDF
+                            <FileText className="w-4 h-4" /> RESUME_VIEWER
                         </span>
                         {getPdfSrc() && (
                             <a href={getPdfSrc()!} download="resume.pdf" className="text-xs hover:text-white flex items-center gap-1 transition-colors">
@@ -338,23 +333,21 @@ const TeammateDetailView: React.FC<TeammateDetailViewProps> = ({ userId, onBack 
                         )}
                     </div>
                     
-                    <div className="flex-1 bg-slate-900/50 relative">
+                    <div className="flex-1 bg-slate-900/50 relative overflow-auto custom-scrollbar">
                         {getPdfSrc() ? (
                             <iframe 
                                 src={getPdfSrc()!} 
                                 className="w-full h-full border-none"
                                 title="Resume PDF"
                             />
+                        ) : profile.resumeText ? (
+                            <div className="p-8 text-slate-300 font-mono text-sm whitespace-pre-wrap">
+                                {profile.resumeText}
+                            </div>
                         ) : (
                             <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-500">
                                 <FileText className="w-16 h-16 mb-4 opacity-20" />
-                                <p>No PDF Resume stored for this user.</p>
-                                {profile.resumeText && (
-                                    <div className="mt-4 p-4 bg-slate-800 rounded text-xs text-slate-400 max-w-md max-h-64 overflow-auto">
-                                        <p className="font-bold mb-2">Extracted Text:</p>
-                                        {profile.resumeText}
-                                    </div>
-                                )}
+                                <p>No PDF or Text Resume available for this user.</p>
                             </div>
                         )}
                     </div>
@@ -368,7 +361,7 @@ const TeammateDetailView: React.FC<TeammateDetailViewProps> = ({ userId, onBack 
  * ============================================================================
  * COMPONENT: MATCH RESULTS VIEW
  * Reused for Post Result and My Projects Detail
- * Updated to handle clicking on a candidate.
+ * Updated to allow clicking on candidate card and Contact button.
  * ============================================================================
  */
 interface MatchResultsViewProps {
@@ -475,19 +468,13 @@ const MatchResultsView: React.FC<MatchResultsViewProps> = ({ matchData, onSelect
                                     </div>
                                 </div>
                             </div>
-
-                            {/* 
-                                DUMMY CONTACT BUTTON 
-                                Added to allow users to simulate contacting a potential teammate.
-                                Using e.stopPropagation() ensures clicking this button doesn't open the full profile view.
-                            */}
+                            
+                            {/* DUMMY CONTACT BUTTON */}
                             <div className="mt-4 flex justify-end pt-2 border-t border-gray-50">
                                 <button 
                                     onClick={(e) => {
-                                        e.stopPropagation();
-                                        // Dummy action for now
-                                        console.log(`Contact button clicked for candidate ID: ${match.resume_id}`);
-                                        alert("Contact feature integration pending backend microservice.");
+                                        e.stopPropagation(); // Prevent opening detail view
+                                        alert("Contact feature is coming soon!");
                                     }}
                                     className="flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold uppercase tracking-wider rounded-lg transition-colors border border-slate-200"
                                 >
@@ -527,12 +514,12 @@ export const MyProjectsTab: React.FC = () => {
     }
   }, [selectedProject]);
 
-  // View 3: Teammate Detail
+  // View 3: Teammate Detail (Drill Down)
   if (selectedTeammateId) {
       return (
           <TeammateDetailView 
-            userId={selectedTeammateId} 
-            onBack={() => setSelectedTeammateId(null)} 
+             userId={selectedTeammateId} 
+             onBack={() => setSelectedTeammateId(null)}
           />
       );
   }
@@ -560,8 +547,8 @@ export const MyProjectsTab: React.FC = () => {
                 </div>
             ) : matchData ? (
                 <MatchResultsView 
-                    matchData={matchData} 
-                    onSelectCandidate={(id) => setSelectedTeammateId(id)}
+                   matchData={matchData} 
+                   onSelectCandidate={(id) => setSelectedTeammateId(id)}
                 />
             ) : (
                 <div className="p-8 text-center text-red-500 bg-red-50 rounded-xl">
@@ -812,8 +799,8 @@ export const PostOpportunityTab: React.FC = () => {
              
              {/* Reuse the result view component */}
              <MatchResultsView 
-                matchData={mlResults} 
-                onSelectCandidate={handleSelectTeammate}
+                 matchData={mlResults} 
+                 onSelectCandidate={handleSelectTeammate}
              />
           </div>
       );
