@@ -5,7 +5,7 @@ import {
   Code, FlaskConical, Globe, Github, 
   ExternalLink, Send, Sparkles, CheckCircle,
   FileText, Trophy, Loader2, AlertCircle, 
-  FolderGit2, ArrowLeft, BarChart
+  FolderGit2, ArrowLeft, BarChart, Users
 } from 'lucide-react';
 import { getMyProjects, getExploreProjects, createProject, getTeammateMatches } from '../services/api.service';
 
@@ -424,7 +424,9 @@ export const UploadResumeTab: React.FC = () => {
  * ============================================================================
  */
 export const PostOpportunityTab: React.FC = () => {
-  const [step, setStep] = useState<'FORM' | 'LOADING' | 'RESULTS'>('FORM');
+  // NEW STATE: Split into sequential steps
+  // FORM -> CREATING -> CREATED (Wait for user) -> ANALYZING -> RESULTS
+  const [step, setStep] = useState<'FORM' | 'CREATING' | 'CREATED' | 'ANALYZING' | 'RESULTS'>('FORM');
   const [error, setError] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     title: '',
@@ -437,11 +439,11 @@ export const PostOpportunityTab: React.FC = () => {
     isPublic: true
   });
   
-  // Stores the ML API response
+  const [createdProjectId, setCreatedProjectId] = useState<string | number | null>(null);
   const [mlResults, setMlResults] = useState<MLMatchResponse | null>(null);
 
-  // Reset form when tab loads/reloads
   useEffect(() => {
+      // reset
       setStep('FORM');
       setFormData({
         title: '',
@@ -454,29 +456,29 @@ export const PostOpportunityTab: React.FC = () => {
         isPublic: true
       });
       setMlResults(null);
+      setCreatedProjectId(null);
   }, []);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  /**
+   * STEP 1: Post Project to Spring Boot
+   */
+  const handlePostProject = async (e: React.FormEvent) => {
     e.preventDefault();
-    setStep('LOADING');
+    setStep('CREATING');
     setError(null);
     try {
-        // 1. Create Project in Spring Boot
         const finalData = {
            ...formData,
            github: formData.type === 'OPEN_SOURCE' ? formData.github : ''
         };
         const createdProject = await createProject(finalData);
         
-        // 2. Call ML Backend with the new Project ID
         if (createdProject && createdProject.id) {
-             const matches = await getTeammateMatches(createdProject.id);
-             setMlResults(matches);
-             setStep('RESULTS');
+             setCreatedProjectId(createdProject.id);
+             setStep('CREATED'); // Stop here and wait for user input
         } else {
             throw new Error("Project created but ID missing. Cannot fetch matches.");
         }
-
     } catch (e: any) {
         console.error(e);
         setError(e.message || "Failed to post opportunity.");
@@ -484,7 +486,90 @@ export const PostOpportunityTab: React.FC = () => {
     }
   };
 
-  if (step === 'LOADING') {
+  /**
+   * STEP 2: Find Teammates via ML Backend
+   */
+  const handleFindTeammates = async () => {
+      if (!createdProjectId) return;
+      setStep('ANALYZING');
+      try {
+          const matches = await getTeammateMatches(createdProjectId);
+          setMlResults(matches);
+          setStep('RESULTS');
+      } catch (e: any) {
+          console.error(e);
+          setError(e.message || "Failed to analyze teammates.");
+          setStep('CREATED'); // Go back to created screen so they can try again or skip
+      }
+  }
+
+  const resetForm = () => {
+      setStep('FORM');
+      setFormData({
+        title: '',
+        description: '',
+        type: 'PROJECT',
+        skills: '',         
+        preferredTech: '',  
+        domains: '',        
+        github: '',
+        isPublic: true
+      });
+      setMlResults(null);
+      setCreatedProjectId(null);
+  };
+
+  if (step === 'CREATING') {
+      return (
+          <div className="flex flex-col items-center justify-center h-[600px] text-center">
+             <div className="relative mb-8">
+                 <div className="w-24 h-24 rounded-full border-4 border-slate-100"></div>
+                 <div className="absolute top-0 left-0 w-24 h-24 rounded-full border-4 border-converge-blue border-t-transparent animate-spin"></div>
+                 <Send className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 text-converge-blue" />
+             </div>
+             <h2 className="text-2xl font-display font-bold text-slate-800 mb-2">Publishing Project</h2>
+             <p className="text-slate-500 max-w-md">Saving your opportunity to the decentralized ledger...</p>
+          </div>
+      );
+  }
+
+  if (step === 'CREATED') {
+      return (
+          <div className="flex flex-col items-center justify-center h-[600px] text-center animate-in fade-in zoom-in-95 duration-300">
+             <div className="w-20 h-20 bg-emerald-100 rounded-full flex items-center justify-center mb-6 text-emerald-600">
+                <CheckCircle className="w-10 h-10" />
+             </div>
+             <h2 className="text-3xl font-display font-bold text-slate-900 mb-2">Project Launched!</h2>
+             <p className="text-slate-500 max-w-md mb-10">Your project has been successfully posted to the network. What would you like to do next?</p>
+             
+             {error && (
+                <div className="mb-6 bg-red-50 text-red-600 p-3 rounded-lg border border-red-100 flex items-center max-w-md mx-auto">
+                    <AlertCircle className="w-5 h-5 mr-2" />
+                    {error}
+                </div>
+            )}
+
+             <div className="flex flex-col sm:flex-row gap-4 w-full max-w-md px-6">
+                <button 
+                    onClick={handleFindTeammates}
+                    className="flex-1 bg-converge-violet hover:bg-violet-600 text-white font-bold py-4 rounded-xl transition-all shadow-lg shadow-violet-500/20 flex items-center justify-center gap-2 group"
+                >
+                    <Sparkles className="w-5 h-5 group-hover:animate-pulse" />
+                    Find Suitable Teammates
+                </button>
+                <button 
+                    onClick={resetForm}
+                    className="flex-1 bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 font-bold py-4 rounded-xl transition-colors flex items-center justify-center gap-2"
+                >
+                    <ArrowLeft className="w-5 h-5" />
+                    Post Another
+                </button>
+             </div>
+          </div>
+      );
+  }
+
+  if (step === 'ANALYZING') {
       return (
           <div className="flex flex-col items-center justify-center h-[600px] text-center">
              <div className="relative mb-8">
@@ -492,8 +577,8 @@ export const PostOpportunityTab: React.FC = () => {
                  <div className="absolute top-0 left-0 w-24 h-24 rounded-full border-4 border-converge-violet border-t-transparent animate-spin"></div>
                  <Sparkles className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 text-converge-violet animate-pulse" />
              </div>
-             <h2 className="text-2xl font-display font-bold text-slate-800 mb-2">Publishing & Analyzing</h2>
-             <p className="text-slate-500 max-w-md">Saving project to database and querying Neural Matching Engine...</p>
+             <h2 className="text-2xl font-display font-bold text-slate-800 mb-2">Analyzing Candidates</h2>
+             <p className="text-slate-500 max-w-md">Querying Neural Matching Engine against {formData.skills}...</p>
           </div>
       );
   }
@@ -503,16 +588,16 @@ export const PostOpportunityTab: React.FC = () => {
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
              <div className="flex justify-between items-center mb-6">
                 <div>
-                    <h2 className="text-2xl font-display font-bold text-slate-900">Project Launched</h2>
-                    <p className="text-emerald-600 font-medium flex items-center gap-2 mt-1">
-                        <CheckCircle className="w-4 h-4" /> Successfully stored in Database
+                    <h2 className="text-2xl font-display font-bold text-slate-900">Matches Found</h2>
+                    <p className="text-converge-violet font-medium flex items-center gap-2 mt-1">
+                        <Users className="w-4 h-4" /> Recommended for your project
                     </p>
                 </div>
                 <button 
-                  onClick={() => { setStep('FORM'); setFormData({...formData, title: '', description: ''}); }} 
+                  onClick={resetForm} 
                   className="text-sm font-medium text-slate-500 hover:text-slate-900"
                 >
-                    Post Another
+                    Start Over
                 </button>
              </div>
              
@@ -536,7 +621,7 @@ export const PostOpportunityTab: React.FC = () => {
             </div>
        )}
 
-       <form onSubmit={handleSubmit} className="space-y-6">
+       <form onSubmit={handlePostProject} className="space-y-6">
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">Title</label>
             <input 
@@ -641,7 +726,7 @@ export const PostOpportunityTab: React.FC = () => {
 
           <div className="pt-4">
              <button type="submit" className="w-full bg-slate-900 text-white font-bold py-4 rounded-xl hover:bg-slate-800 transition-colors flex justify-center items-center gap-2">
-                <Send className="w-4 h-4" /> Launch & Find Team
+                <Send className="w-4 h-4" /> Launch Project
              </button>
           </div>
        </form>
