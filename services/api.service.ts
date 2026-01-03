@@ -166,7 +166,7 @@ export const registerUser = async (
 
 /**
  * ==============================================================================
- * 3. GET PROFILE
+ * 3. GET PROFILE (LOGGED IN USER)
  * ==============================================================================
  */
 export const getProfile = async (): Promise<ParsedProfile> => {
@@ -213,6 +213,36 @@ export const getProfile = async (): Promise<ParsedProfile> => {
     throw error;
   }
 };
+
+/**
+ * ==============================================================================
+ * 3.1. GET SPECIFIC USER PROFILE (BY ID)
+ * ==============================================================================
+ * Used to fetch teammate details and resume PDF.
+ * Expects backend to return { ...profileData, resumePdf: "base64string..." }
+ */
+export const getUserProfileById = async (userId: string | number): Promise<ParsedProfile> => {
+    const token = localStorage.getItem('token');
+    if (!token) throw new Error("Authentication required.");
+
+    try {
+        // Assuming endpoint follows REST standard: /api/profile/{id}
+        const response = await fetch(`${API_URL}/profile/${userId}`, {
+            method: 'GET',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        if (!response.ok) {
+            throw new Error(`Failed to fetch teammate profile: ${response.status}`);
+        }
+
+        const data = await response.json();
+        return data;
+    } catch (error) {
+        console.error("Get User Profile Failed:", error);
+        throw error;
+    }
+}
 
 /**
  * ==============================================================================

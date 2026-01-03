@@ -5,9 +5,10 @@ import {
   Code, FlaskConical, Globe, Github, 
   ExternalLink, Send, Sparkles, CheckCircle,
   FileText, Trophy, Loader2, AlertCircle, 
-  FolderGit2, ArrowLeft, BarChart, Users
+  FolderGit2, ArrowLeft, BarChart, Users,
+  Mail, Building2, BookOpen, GraduationCap, Download
 } from 'lucide-react';
-import { getMyProjects, getExploreProjects, createProject, getTeammateMatches } from '../services/api.service';
+import { getMyProjects, getExploreProjects, createProject, getTeammateMatches, getUserProfileById } from '../services/api.service';
 
 /**
  * ============================================================================
@@ -205,17 +206,179 @@ const ProjectFeed: React.FC<ProjectFeedProps> = ({ title, fetchFunction, emptyMe
 
 /**
  * ============================================================================
+ * COMPONENT: TEAMMATE DETAIL VIEW (NEW)
+ * Displays full profile and PDF resume.
+ * ============================================================================
+ */
+interface TeammateDetailViewProps {
+    userId: string | number;
+    onBack: () => void;
+}
+
+const TeammateDetailView: React.FC<TeammateDetailViewProps> = ({ userId, onBack }) => {
+    const [profile, setProfile] = useState<ParsedProfile | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+
+    useEffect(() => {
+        setLoading(true);
+        // Fetch detailed profile using ID from the Match response (matches resume_id)
+        getUserProfileById(userId)
+            .then(data => setProfile(data))
+            .catch(err => {
+                console.error(err);
+                setError("Failed to load candidate profile.");
+            })
+            .finally(() => setLoading(false));
+    }, [userId]);
+
+    if (loading) {
+        return (
+            <div className="flex flex-col items-center justify-center h-[500px]">
+                <Loader2 className="w-8 h-8 animate-spin text-converge-blue mb-4" />
+                <p className="text-slate-500 font-mono text-sm">Retrieving Dossier...</p>
+            </div>
+        );
+    }
+
+    if (error || !profile) {
+        return (
+            <div className="p-8 text-center text-red-500 bg-red-50 rounded-xl border border-red-100">
+                <AlertCircle className="w-8 h-8 mx-auto mb-2" />
+                <p>{error || "Profile not found."}</p>
+                <button onClick={onBack} className="mt-4 text-sm font-bold text-red-700 underline">Back to List</button>
+            </div>
+        );
+    }
+
+    // Determine if we have a PDF string (Base64)
+    // Backend should return 'resumePdf' field containing Base64 string without data URI prefix usually, 
+    // or we might need to append it.
+    const hasPdf = !!profile.resumePdf || !!profile.resumeText; // Fallback to text if needed, but we focus on PDF.
+    
+    // Helper to format Base64 PDF for iframe source
+    const getPdfSrc = () => {
+        if (profile.resumePdf) {
+            // Check if it already has the prefix
+            if (profile.resumePdf.startsWith('data:application/pdf')) {
+                return profile.resumePdf;
+            }
+            return `data:application/pdf;base64,${profile.resumePdf}`;
+        }
+        return null;
+    };
+
+    return (
+        <div className="animate-in fade-in slide-in-from-right-4 duration-500 h-[calc(100vh-140px)] flex flex-col">
+            <button 
+                onClick={onBack}
+                className="flex items-center text-sm font-medium text-slate-500 hover:text-converge-blue transition-colors mb-4"
+            >
+                <ArrowLeft className="w-4 h-4 mr-2" /> Back to Matches
+            </button>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-full overflow-hidden">
+                {/* Left Column: Profile Details */}
+                <div className="lg:col-span-1 bg-white border border-gray-200 rounded-xl overflow-y-auto custom-scrollbar p-6">
+                    <div className="flex items-center gap-4 mb-6">
+                        <div className="w-16 h-16 rounded-full bg-slate-900 text-white flex items-center justify-center text-xl font-bold">
+                            {profile.fullName ? profile.fullName.substring(0,1) : <User />}
+                        </div>
+                        <div>
+                            <h2 className="text-xl font-bold text-slate-900">{profile.fullName || "Unknown Candidate"}</h2>
+                            <p className="text-sm text-slate-500">{profile.institution || "Institution N/A"}</p>
+                        </div>
+                    </div>
+
+                    <div className="space-y-4">
+                        <div className="flex items-start gap-3 p-3 bg-slate-50 rounded-lg">
+                            <Mail className="w-4 h-4 text-slate-400 mt-0.5" />
+                            <div>
+                                <p className="text-xs font-bold text-slate-500 uppercase">Contact</p>
+                                <p className="text-sm text-slate-700 break-all">{profile.email}</p>
+                            </div>
+                        </div>
+
+                        <div className="flex items-start gap-3 p-3 bg-slate-50 rounded-lg">
+                            <Building2 className="w-4 h-4 text-slate-400 mt-0.5" />
+                            <div>
+                                <p className="text-xs font-bold text-slate-500 uppercase">Department</p>
+                                <p className="text-sm text-slate-700">{profile.department}</p>
+                            </div>
+                        </div>
+
+                        <div className="flex items-start gap-3 p-3 bg-slate-50 rounded-lg">
+                            <GraduationCap className="w-4 h-4 text-slate-400 mt-0.5" />
+                            <div>
+                                <p className="text-xs font-bold text-slate-500 uppercase">Year</p>
+                                <p className="text-sm text-slate-700">{profile.year}</p>
+                            </div>
+                        </div>
+
+                        <div className="flex items-start gap-3 p-3 bg-slate-50 rounded-lg">
+                            <CheckCircle className="w-4 h-4 text-slate-400 mt-0.5" />
+                            <div>
+                                <p className="text-xs font-bold text-slate-500 uppercase">Status</p>
+                                <p className="text-sm text-slate-700">{profile.availability || "Unknown"}</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Right Column: PDF Resume Viewer */}
+                <div className="lg:col-span-2 bg-slate-800 rounded-xl border border-slate-700 flex flex-col overflow-hidden relative">
+                    <div className="p-3 bg-slate-900 border-b border-slate-700 flex justify-between items-center text-slate-400">
+                        <span className="text-xs font-mono flex items-center gap-2">
+                            <FileText className="w-4 h-4" /> RESUME_PREVIEW.PDF
+                        </span>
+                        {getPdfSrc() && (
+                            <a href={getPdfSrc()!} download="resume.pdf" className="text-xs hover:text-white flex items-center gap-1 transition-colors">
+                                <Download className="w-3 h-3" /> Download
+                            </a>
+                        )}
+                    </div>
+                    
+                    <div className="flex-1 bg-slate-900/50 relative">
+                        {getPdfSrc() ? (
+                            <iframe 
+                                src={getPdfSrc()!} 
+                                className="w-full h-full border-none"
+                                title="Resume PDF"
+                            />
+                        ) : (
+                            <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-500">
+                                <FileText className="w-16 h-16 mb-4 opacity-20" />
+                                <p>No PDF Resume stored for this user.</p>
+                                {profile.resumeText && (
+                                    <div className="mt-4 p-4 bg-slate-800 rounded text-xs text-slate-400 max-w-md max-h-64 overflow-auto">
+                                        <p className="font-bold mb-2">Extracted Text:</p>
+                                        {profile.resumeText}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+/**
+ * ============================================================================
  * COMPONENT: MATCH RESULTS VIEW
  * Reused for Post Result and My Projects Detail
+ * Updated to handle clicking on a candidate.
  * ============================================================================
  */
 interface MatchResultsViewProps {
   matchData: MLMatchResponse;
+  onSelectCandidate: (candidateId: number) => void;
 }
 
-const MatchResultsView: React.FC<MatchResultsViewProps> = ({ matchData }) => {
+const MatchResultsView: React.FC<MatchResultsViewProps> = ({ matchData, onSelectCandidate }) => {
     return (
-        <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-6">
+        <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-6 pb-20">
             
             {/* Project Metadata Summary */}
             <div className="bg-slate-50 p-6 rounded-xl border border-slate-200">
@@ -244,12 +407,16 @@ const MatchResultsView: React.FC<MatchResultsViewProps> = ({ matchData }) => {
 
             <div className="grid grid-cols-1 gap-4">
                 {matchData.matches.map((match, idx) => (
-                    <div key={match.resume_id} className="bg-white border border-gray-100 p-6 rounded-xl shadow-sm hover:shadow-md transition-all flex flex-col md:flex-row gap-6 items-start relative overflow-hidden">
+                    <div 
+                        key={match.resume_id} 
+                        onClick={() => onSelectCandidate(match.resume_id)}
+                        className="bg-white border border-gray-100 p-6 rounded-xl shadow-sm hover:shadow-md hover:border-converge-blue/50 cursor-pointer transition-all flex flex-col md:flex-row gap-6 items-start relative overflow-hidden group"
+                    >
                         {idx === 0 && <div className="absolute top-0 right-0 bg-amber-400 text-amber-900 text-[10px] font-bold px-3 py-1 rounded-bl-lg z-10">TOP MATCH</div>}
                         
                         {/* Left: Avatar & Score */}
                         <div className="flex md:flex-col items-center gap-4 md:w-32 shrink-0">
-                            <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 font-bold text-xl border-4 border-slate-50 shadow-inner">
+                            <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 font-bold text-xl border-4 border-slate-50 shadow-inner group-hover:scale-105 transition-transform">
                                 {match.profile.name.substring(0,1)}
                             </div>
                             <div className="text-center">
@@ -262,7 +429,7 @@ const MatchResultsView: React.FC<MatchResultsViewProps> = ({ matchData }) => {
                         <div className="flex-1 w-full">
                             <div className="flex justify-between items-start mb-2">
                                 <div>
-                                    <h3 className="font-bold text-slate-900 text-lg">{match.profile.name}</h3>
+                                    <h3 className="font-bold text-slate-900 text-lg group-hover:text-converge-blue transition-colors">{match.profile.name}</h3>
                                     <div className="flex items-center gap-2 text-sm text-slate-500">
                                         <span className="bg-slate-100 px-2 py-0.5 rounded text-xs font-mono">Year {match.profile.year}</span>
                                         {match.profile.availability && (
@@ -325,12 +492,14 @@ export const MyProjectsTab: React.FC = () => {
   const [selectedProject, setSelectedProject] = useState<Opportunity | null>(null);
   const [matchData, setMatchData] = useState<MLMatchResponse | null>(null);
   const [loadingMatch, setLoadingMatch] = useState(false);
+  const [selectedTeammateId, setSelectedTeammateId] = useState<string | number | null>(null);
 
   // When a project is selected, fetch matches
   useEffect(() => {
     if (selectedProject) {
         setLoadingMatch(true);
         setMatchData(null);
+        setSelectedTeammateId(null);
         // Call Django ML Backend
         getTeammateMatches(selectedProject.id)
             .then(data => setMatchData(data))
@@ -339,7 +508,17 @@ export const MyProjectsTab: React.FC = () => {
     }
   }, [selectedProject]);
 
-  // View: Detailed Project View
+  // View 3: Teammate Detail
+  if (selectedTeammateId) {
+      return (
+          <TeammateDetailView 
+            userId={selectedTeammateId} 
+            onBack={() => setSelectedTeammateId(null)} 
+          />
+      );
+  }
+
+  // View 2: Detailed Project View
   if (selectedProject) {
       return (
         <div className="space-y-6">
@@ -361,7 +540,10 @@ export const MyProjectsTab: React.FC = () => {
                     <p className="text-xs text-slate-400">Fetching embeddings and calculating capability scores</p>
                 </div>
             ) : matchData ? (
-                <MatchResultsView matchData={matchData} />
+                <MatchResultsView 
+                    matchData={matchData} 
+                    onSelectCandidate={(id) => setSelectedTeammateId(id)}
+                />
             ) : (
                 <div className="p-8 text-center text-red-500 bg-red-50 rounded-xl">
                     <AlertCircle className="w-8 h-8 mx-auto mb-2" />
@@ -372,7 +554,7 @@ export const MyProjectsTab: React.FC = () => {
       );
   }
 
-  // View: List View
+  // View 1: List View
   return (
     <ProjectFeed 
       title="My Projects"
@@ -425,8 +607,8 @@ export const UploadResumeTab: React.FC = () => {
  */
 export const PostOpportunityTab: React.FC = () => {
   // NEW STATE: Split into sequential steps
-  // FORM -> CREATING -> CREATED (Wait for user) -> ANALYZING -> RESULTS
-  const [step, setStep] = useState<'FORM' | 'CREATING' | 'CREATED' | 'ANALYZING' | 'RESULTS'>('FORM');
+  // FORM -> CREATING -> CREATED (Wait for user) -> ANALYZING -> RESULTS -> TEAMMATE_DETAIL
+  const [step, setStep] = useState<'FORM' | 'CREATING' | 'CREATED' | 'ANALYZING' | 'RESULTS' | 'TEAMMATE_DETAIL'>('FORM');
   const [error, setError] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     title: '',
@@ -441,6 +623,7 @@ export const PostOpportunityTab: React.FC = () => {
   
   const [createdProjectId, setCreatedProjectId] = useState<string | number | null>(null);
   const [mlResults, setMlResults] = useState<MLMatchResponse | null>(null);
+  const [selectedTeammateId, setSelectedTeammateId] = useState<string | number | null>(null);
 
   useEffect(() => {
       // reset
@@ -457,6 +640,7 @@ export const PostOpportunityTab: React.FC = () => {
       });
       setMlResults(null);
       setCreatedProjectId(null);
+      setSelectedTeammateId(null);
   }, []);
 
   /**
@@ -503,6 +687,11 @@ export const PostOpportunityTab: React.FC = () => {
       }
   }
 
+  const handleSelectTeammate = (id: number) => {
+      setSelectedTeammateId(id);
+      setStep('TEAMMATE_DETAIL');
+  };
+
   const resetForm = () => {
       setStep('FORM');
       setFormData({
@@ -517,6 +706,7 @@ export const PostOpportunityTab: React.FC = () => {
       });
       setMlResults(null);
       setCreatedProjectId(null);
+      setSelectedTeammateId(null);
   };
 
   if (step === 'CREATING') {
@@ -602,8 +792,20 @@ export const PostOpportunityTab: React.FC = () => {
              </div>
              
              {/* Reuse the result view component */}
-             <MatchResultsView matchData={mlResults} />
+             <MatchResultsView 
+                matchData={mlResults} 
+                onSelectCandidate={handleSelectTeammate}
+             />
           </div>
+      );
+  }
+
+  if (step === 'TEAMMATE_DETAIL' && selectedTeammateId) {
+      return (
+          <TeammateDetailView 
+             userId={selectedTeammateId} 
+             onBack={() => setStep('RESULTS')} 
+          />
       );
   }
 
