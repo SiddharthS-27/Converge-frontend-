@@ -24,6 +24,40 @@ const mapToFrontendOpportunity = (item: any): Opportunity => {
         skills = item.technologies;
     }
 
+    // Process Posted By to include Name and Email
+    let postedByStr = 'Anonymous';
+    if (item.postedBy) {
+        if (typeof item.postedBy === 'object') {
+            const name = item.postedBy.fullName || item.postedBy.name || null;
+            const email = item.postedBy.email || null;
+            
+            if (name && email) {
+                postedByStr = `${name} (${email})`;
+            } else if (name) {
+                postedByStr = name;
+            } else if (email) {
+                postedByStr = email;
+            }
+        } else if (typeof item.postedBy === 'string') {
+            postedByStr = item.postedBy;
+        }
+    }
+
+    // Process Date with fallback
+    let dateStr = 'Recently';
+    const rawDate = item.createdAt || item.created_at || item.date;
+    if (rawDate) {
+        try {
+            dateStr = new Date(rawDate).toLocaleDateString(undefined, {
+                year: 'numeric', 
+                month: 'short', 
+                day: 'numeric'
+            });
+        } catch (e) {
+            console.warn("Invalid date format", rawDate);
+        }
+    }
+
     return {
         id: item.id?.toString() || Math.random().toString(),
         title: item.title || "Untitled Project",
@@ -31,11 +65,8 @@ const mapToFrontendOpportunity = (item: any): Opportunity => {
         type: item.type || "PROJECT", 
         subType: item.subType || undefined,
         technologies: skills, 
-        // Handle postedBy safely (could be object or string)
-        postedBy: typeof item.postedBy === 'object' 
-            ? (item.postedBy?.fullName || item.postedBy?.email || 'Anonymous') 
-            : (item.postedBy || 'Anonymous'),
-        date: item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Recently',
+        postedBy: postedByStr,
+        date: dateStr,
         isPublic: (item.visibility === 'PUBLIC') || item.isPublic === true, 
         githubUrl: item.githubRepo || item.githubUrl
     };

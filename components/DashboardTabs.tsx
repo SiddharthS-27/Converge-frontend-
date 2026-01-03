@@ -181,13 +181,13 @@ const ProjectFeed: React.FC<ProjectFeedProps> = ({ title, fetchFunction, emptyMe
                </div>
 
                <div className="flex items-center justify-between border-t border-gray-100 pt-4 mt-2 pl-3">
-                 <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
-                    <div className="w-6 h-6 rounded-full bg-gradient-to-br from-slate-200 to-slate-300 flex items-center justify-center text-[10px] text-slate-600">
-                        {item.postedBy.substring(0,2).toUpperCase()}
+                 <div className="flex items-center gap-2 text-xs font-bold text-slate-700 overflow-hidden">
+                    <div className="w-6 h-6 shrink-0 rounded-full bg-gradient-to-br from-slate-200 to-slate-300 flex items-center justify-center text-[10px] text-slate-600">
+                        {item.postedBy.substring(0,1).toUpperCase()}
                     </div>
-                    {item.postedBy}
+                    <span className="truncate" title={item.postedBy}>{item.postedBy}</span>
                  </div>
-                 <div className="flex gap-3">
+                 <div className="flex gap-3 shrink-0">
                     {item.githubUrl && (
                       <a href={item.githubUrl} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="text-slate-400 hover:text-black transition-colors flex items-center gap-1 text-xs font-semibold">
                         <Github className="w-4 h-4" /> Code
