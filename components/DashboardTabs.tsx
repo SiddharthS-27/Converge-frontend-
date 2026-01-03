@@ -261,7 +261,9 @@ export const PostOpportunityTab: React.FC = () => {
     title: '',
     description: '',
     type: 'PROJECT',
-    skills: '',
+    skills: '',         // Required Skills
+    preferredTech: '',  // Preferred Technologies
+    domains: '',        // Domains Involved
     github: '',
     isPublic: true
   });
@@ -273,7 +275,12 @@ export const PostOpportunityTab: React.FC = () => {
     setError(null);
     try {
         // CALL REAL API
-        const matches = await createProject(formData);
+        // Filter github: if not OPEN_SOURCE, ignore the field value even if state has it
+        const finalData = {
+           ...formData,
+           github: formData.type === 'OPEN_SOURCE' ? formData.github : ''
+        };
+        const matches = await createProject(finalData);
         setResults(matches);
         setStep('RESULTS');
     } catch (e: any) {
@@ -408,9 +415,10 @@ export const PostOpportunityTab: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-2">Required Skills / Tech Stack</label>
+            <label className="block text-sm font-medium text-slate-700 mb-2">Required Skills</label>
             <input 
                type="text" 
+               required
                className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:ring-2 focus:ring-converge-blue/20 outline-none transition-all"
                placeholder="Python, React, TensorFlow (Comma separated)"
                value={formData.skills}
@@ -418,19 +426,45 @@ export const PostOpportunityTab: React.FC = () => {
             />
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-2">GitHub Repository (Optional)</label>
-            <div className="relative">
-                <Github className="absolute top-3.5 left-3 w-5 h-5 text-gray-400" />
+          <div className="grid grid-cols-2 gap-6">
+            <div>
+                <label className="block text-sm font-medium text-slate-700 mb-2">Preferred Technologies</label>
                 <input 
-                type="url" 
-                className="w-full pl-10 p-3 border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:ring-2 focus:ring-converge-blue/20 outline-none transition-all"
-                placeholder="https://github.com/username/repo"
-                value={formData.github}
-                onChange={e => setFormData({...formData, github: e.target.value})}
+                   type="text" 
+                   className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:ring-2 focus:ring-converge-blue/20 outline-none transition-all"
+                   placeholder="Docker, AWS, Redis..."
+                   value={formData.preferredTech}
+                   onChange={e => setFormData({...formData, preferredTech: e.target.value})}
+                />
+            </div>
+            <div>
+                <label className="block text-sm font-medium text-slate-700 mb-2">Domains Involved</label>
+                <input 
+                   type="text" 
+                   className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:ring-2 focus:ring-converge-blue/20 outline-none transition-all"
+                   placeholder="FinTech, Healthcare, ML..."
+                   value={formData.domains}
+                   onChange={e => setFormData({...formData, domains: e.target.value})}
                 />
             </div>
           </div>
+
+          {formData.type === 'OPEN_SOURCE' && (
+            <div className="animate-in fade-in slide-in-from-top-2">
+                <label className="block text-sm font-medium text-slate-700 mb-2">GitHub Repository</label>
+                <div className="relative">
+                    <Github className="absolute top-3.5 left-3 w-5 h-5 text-gray-400" />
+                    <input 
+                    type="url" 
+                    required
+                    className="w-full pl-10 p-3 border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:ring-2 focus:ring-converge-blue/20 outline-none transition-all"
+                    placeholder="https://github.com/username/repo"
+                    value={formData.github}
+                    onChange={e => setFormData({...formData, github: e.target.value})}
+                    />
+                </div>
+            </div>
+          )}
 
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">Description</label>

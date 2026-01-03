@@ -196,6 +196,8 @@ export const createProject = async (formData: any): Promise<TeammateMatch[]> => 
         type: formData.type, 
         visibility: formData.isPublic ? "PUBLIC" : "PRIVATE",
         requiredSkills: formData.skills ? formData.skills.split(',').map((s: string) => s.trim()) : [],
+        preferredSkills: formData.preferredTech ? formData.preferredTech.split(',').map((s: string) => s.trim()) : [],
+        domains: formData.domains ? formData.domains.split(',').map((s: string) => s.trim()) : [],
         githubRepo: formData.github || "",
         description: formData.description
     };
