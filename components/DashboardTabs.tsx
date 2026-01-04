@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ParsedProfile, Opportunity, TeammateMatch, MLMatchResponse, MLMatchCandidate } from '../types';
+import { ParsedProfile, Opportunity, TeammateMatch, MLMatchResponse } from '../types';
 import { 
   Terminal, User, Layers, Search, 
   Code, FlaskConical, Globe, Github, 
@@ -8,7 +8,7 @@ import {
   FolderGit2, ArrowLeft, BarChart, Users,
   Mail, Building2, BookOpen, GraduationCap, Download, Plus
 } from 'lucide-react';
-import { getMyProjects, getExploreProjects, createProject, getTeammateMatches, addTeammate, getProjectDetails } from '../services/api.service';
+import { getMyProjects, getExploreProjects, createProject, getTeammateMatches, getUserProfileById, addTeammate, getProjectDetails } from '../services/api.service';
 
 /**
  * ============================================================================
@@ -207,18 +207,62 @@ const ProjectFeed: React.FC<ProjectFeedProps> = ({ title, fetchFunction, emptyMe
 /**
  * ============================================================================
  * COMPONENT: TEAMMATE DETAIL VIEW
- * Updated to use MLMatchCandidate data directly instead of fetching.
+ * Displays full profile details of a selected candidate.
+ * Fetches data via getUserProfileById(id)
  * ============================================================================
  */
 interface TeammateDetailViewProps {
-    candidate: MLMatchCandidate;
+    userId: string | number;
     onBack: () => void;
 }
 
-const TeammateDetailView: React.FC<TeammateDetailViewProps> = ({ candidate, onBack }) => {
-    // We use the data passed from the parent directly. No API calls.
-    const profile = candidate.profile;
-    
+const TeammateDetailView: React.FC<TeammateDetailViewProps> = ({ userId, onBack }) => {
+    const [profile, setProfile] = useState<ParsedProfile | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+
+    useEffect(() => {
+        setLoading(true);
+        // Fetch detailed profile using ID from the Match response
+        getUserProfileById(userId)
+            .then(data => setProfile(data))
+            .catch(err => {
+                console.error(err);
+                setError("Failed to load candidate profile.");
+            })
+            .finally(() => setLoading(false));
+    }, [userId]);
+
+    if (loading) {
+        return (
+            <div className="flex flex-col items-center justify-center h-[500px]">
+                <Loader2 className="w-8 h-8 animate-spin text-converge-blue mb-4" />
+                <p className="text-slate-500 font-mono text-sm">Retrieving Dossier...</p>
+            </div>
+        );
+    }
+
+    if (error || !profile) {
+        return (
+            <div className="p-8 text-center text-red-500 bg-red-50 rounded-xl border border-red-100">
+                <AlertCircle className="w-8 h-8 mx-auto mb-2" />
+                <p>{error || "Profile not found."}</p>
+                <button onClick={onBack} className="mt-4 text-sm font-bold text-red-700 underline">Back to List</button>
+            </div>
+        );
+    }
+
+    // PDF Helper
+    const getPdfSrc = () => {
+        if (profile.resumePdf) {
+            if (profile.resumePdf.startsWith('data:application/pdf')) {
+                return profile.resumePdf;
+            }
+            return `data:application/pdf;base64,${profile.resumePdf}`;
+        }
+        return null;
+    };
+
     return (
         <div className="animate-in fade-in slide-in-from-right-4 duration-500 h-[calc(100vh-140px)] flex flex-col">
             <button 
@@ -233,11 +277,11 @@ const TeammateDetailView: React.FC<TeammateDetailViewProps> = ({ candidate, onBa
                 <div className="lg:col-span-1 bg-white border border-gray-200 rounded-xl overflow-y-auto custom-scrollbar p-6">
                     <div className="flex items-center gap-4 mb-6">
                         <div className="w-16 h-16 rounded-full bg-slate-900 text-white flex items-center justify-center text-xl font-bold">
-                            {profile.name ? profile.name.substring(0,1) : <User />}
+                            {profile.fullName ? profile.fullName.substring(0,1) : <User />}
                         </div>
                         <div>
-                            <h2 className="text-xl font-bold text-slate-900">{profile.name || "Unknown Candidate"}</h2>
-                            <p className="text-sm text-slate-500">Year {profile.year}</p>
+                            <h2 className="text-xl font-bold text-slate-900">{profile.fullName || "Unknown Candidate"}</h2>
+                            <p className="text-sm text-slate-500">{profile.institution || "Institution N/A"}</p>
                         </div>
                     </div>
 
@@ -246,7 +290,23 @@ const TeammateDetailView: React.FC<TeammateDetailViewProps> = ({ candidate, onBa
                             <Mail className="w-4 h-4 text-slate-400 mt-0.5" />
                             <div>
                                 <p className="text-xs font-bold text-slate-500 uppercase">Contact</p>
-                                <p className="text-sm text-slate-700 break-all">{profile.email || "Email not available"}</p>
+                                <p className="text-sm text-slate-700 break-all">{profile.email}</p>
+                            </div>
+                        </div>
+
+                        <div className="flex items-start gap-3 p-3 bg-slate-50 rounded-lg">
+                            <Building2 className="w-4 h-4 text-slate-400 mt-0.5" />
+                            <div>
+                                <p className="text-xs font-bold text-slate-500 uppercase">Department</p>
+                                <p className="text-sm text-slate-700">{profile.department}</p>
+                            </div>
+                        </div>
+
+                        <div className="flex items-start gap-3 p-3 bg-slate-50 rounded-lg">
+                            <GraduationCap className="w-4 h-4 text-slate-400 mt-0.5" />
+                            <div>
+                                <p className="text-xs font-bold text-slate-500 uppercase">Year</p>
+                                <p className="text-sm text-slate-700">{profile.year}</p>
                             </div>
                         </div>
 
@@ -257,78 +317,40 @@ const TeammateDetailView: React.FC<TeammateDetailViewProps> = ({ candidate, onBa
                                 <p className="text-sm text-slate-700">{profile.availability || "Unknown"}</p>
                             </div>
                         </div>
-
-                        <div className="flex items-start gap-3 p-3 bg-slate-50 rounded-lg">
-                            <Trophy className="w-4 h-4 text-slate-400 mt-0.5" />
-                            <div>
-                                <p className="text-xs font-bold text-slate-500 uppercase">Match Score</p>
-                                <p className="text-sm text-converge-blue font-bold">{(candidate.final_score * 100).toFixed(1)}%</p>
-                            </div>
-                        </div>
                     </div>
                 </div>
 
-                {/* Right Column: Stats (Since we can't show Resume PDF) */}
-                <div className="lg:col-span-2 bg-slate-50 rounded-xl border border-slate-200 flex flex-col p-8">
-                     <h3 className="text-lg font-bold text-slate-900 mb-6">Candidate Analysis</h3>
-                     
-                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-                        <div className="bg-white p-6 rounded-xl border border-gray-100">
-                             <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4">Capability Metrics</h4>
-                             <div className="space-y-4">
-                                <div>
-                                    <div className="flex justify-between text-sm mb-1">
-                                        <span className="text-slate-600">Overall Capability</span>
-                                        <span className="font-bold">{(candidate.layer1_capability.capability_score * 100).toFixed(0)}%</span>
-                                    </div>
-                                    <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                                        <div className="h-full bg-converge-blue" style={{width: `${candidate.layer1_capability.capability_score * 100}%`}}></div>
-                                    </div>
-                                </div>
-                                <div>
-                                    <div className="flex justify-between text-sm mb-1">
-                                        <span className="text-slate-600">Skills Match</span>
-                                        <span className="font-bold">{(candidate.layer1_capability.s_skills * 100).toFixed(0)}%</span>
-                                    </div>
-                                    <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                                        <div className="h-full bg-blue-400" style={{width: `${candidate.layer1_capability.s_skills * 100}%`}}></div>
-                                    </div>
-                                </div>
-                             </div>
-                        </div>
-
-                        <div className="bg-white p-6 rounded-xl border border-gray-100">
-                             <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4">Trust Metrics</h4>
-                             <div className="space-y-4">
-                                <div>
-                                    <div className="flex justify-between text-sm mb-1">
-                                        <span className="text-slate-600">Trust Score</span>
-                                        <span className="font-bold">{(candidate.layer2_trust.trust_score * 100).toFixed(0)}%</span>
-                                    </div>
-                                    <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                                        <div className="h-full bg-converge-violet" style={{width: `${candidate.layer2_trust.trust_score * 100}%`}}></div>
-                                    </div>
-                                </div>
-                                <div>
-                                    <div className="flex justify-between text-sm mb-1">
-                                        <span className="text-slate-600">Reliability</span>
-                                        <span className="font-bold">{(candidate.layer2_trust.s_reliability * 100).toFixed(0)}%</span>
-                                    </div>
-                                    <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                                        <div className="h-full bg-violet-400" style={{width: `${candidate.layer2_trust.s_reliability * 100}%`}}></div>
-                                    </div>
-                                </div>
-                             </div>
-                        </div>
-                     </div>
-
-                     <div className="bg-blue-50 border border-blue-100 p-4 rounded-lg flex items-start gap-3">
-                        <AlertCircle className="w-5 h-5 text-blue-500 mt-0.5" />
-                        <div>
-                            <p className="text-sm font-bold text-blue-800">Private Profile</p>
-                            <p className="text-xs text-blue-600 mt-1">Detailed resume content is protected and only visible to the profile owner. You can contact this candidate via email to request their full CV.</p>
-                        </div>
-                     </div>
+                {/* Right Column: PDF Resume Viewer (if available) or extracted text */}
+                <div className="lg:col-span-2 bg-slate-800 rounded-xl border border-slate-700 flex flex-col overflow-hidden relative">
+                    <div className="p-3 bg-slate-900 border-b border-slate-700 flex justify-between items-center text-slate-400">
+                        <span className="text-xs font-mono flex items-center gap-2">
+                            <FileText className="w-4 h-4" /> RESUME_VIEWER
+                        </span>
+                        {getPdfSrc() && (
+                            <a href={getPdfSrc()!} download="resume.pdf" className="text-xs hover:text-white flex items-center gap-1 transition-colors">
+                                <Download className="w-3 h-3" /> Download
+                            </a>
+                        )}
+                    </div>
+                    
+                    <div className="flex-1 bg-slate-900/50 relative overflow-auto custom-scrollbar">
+                        {getPdfSrc() ? (
+                            <iframe 
+                                src={getPdfSrc()!} 
+                                className="w-full h-full border-none"
+                                title="Resume PDF"
+                            />
+                        ) : profile.resumeText ? (
+                            <div className="p-8 text-slate-300 font-mono text-sm whitespace-pre-wrap">
+                                {profile.resumeText}
+                            </div>
+                        ) : (
+                            <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-500">
+                                <FileText className="w-16 h-16 mb-4 opacity-20" />
+                                <p>No PDF or Text Resume available for this user.</p>
+                            </div>
+                        )}
+                    </div>
                 </div>
             </div>
         </div>
@@ -339,6 +361,7 @@ const TeammateDetailView: React.FC<TeammateDetailViewProps> = ({ candidate, onBa
  * ============================================================================
  * COMPONENT: MATCH RESULTS VIEW
  * Reused for Post Result and My Projects Detail
+ * Updated to allow clicking on candidate card and Contact button.
  * ============================================================================
  */
 interface MatchResultsViewProps {
@@ -491,9 +514,7 @@ export const MyProjectsTab: React.FC = () => {
   const [projectDetails, setProjectDetails] = useState<Opportunity | null>(null);
   const [matchData, setMatchData] = useState<MLMatchResponse | null>(null);
   const [loading, setLoading] = useState(false);
-  
-  // Store full candidate object instead of ID to avoid re-fetching profile
-  const [selectedCandidate, setSelectedCandidate] = useState<MLMatchCandidate | null>(null);
+  const [selectedTeammateId, setSelectedTeammateId] = useState<string | number | null>(null);
 
   // When a project is selected, fetch details AND matches
   useEffect(() => {
@@ -501,7 +522,7 @@ export const MyProjectsTab: React.FC = () => {
         setLoading(true);
         setMatchData(null);
         setProjectDetails(null);
-        setSelectedCandidate(null);
+        setSelectedTeammateId(null);
         
         // Execute both fetches in parallel
         Promise.all([
@@ -518,42 +539,32 @@ export const MyProjectsTab: React.FC = () => {
     }
   }, [selectedProject]);
 
-  // Robust Add Teammate Handler - Direct Data Access
   const handleAddTeammate = async (candidateId: number) => {
-      if (!selectedProject || !matchData) return;
-      
-      const candidate = matchData.matches.find(m => m.resume_id === candidateId);
-      
-      if (candidate && candidate.profile.email) {
-          try {
-              await addTeammate(selectedProject.id, candidate.profile.email);
+      if (!selectedProject) return;
+      // 1. Fetch user email via ID
+      try {
+          const profile = await getUserProfileById(candidateId);
+          if (profile && profile.email) {
+              await addTeammate(selectedProject.id, profile.email);
               // Refresh details to show new teammate
               const updated = await getProjectDetails(selectedProject.id);
               setProjectDetails(updated);
-              alert(`Successfully added ${candidate.profile.name || 'Member'} (${candidate.profile.email}) to the team.`);
-          } catch (err: any) {
-              console.error(err);
-              alert(`Failed to add teammate: ${err.message}`);
+              alert(`Successfully added ${profile.fullName || 'Member'} to the team.`);
+          } else {
+              alert("Could not retrieve candidate email.");
           }
-      } else {
-          alert("Error: Candidate email is missing from the match data. Cannot add teammate.");
-      }
-  };
-
-  const handleSelectTeammate = (candidateId: number) => {
-      if (!matchData) return;
-      const candidate = matchData.matches.find(m => m.resume_id === candidateId);
-      if (candidate) {
-          setSelectedCandidate(candidate);
+      } catch (e: any) {
+          console.error(e);
+          alert("Failed to add teammate.");
       }
   };
 
   // View 3: Teammate Detail (Drill Down)
-  if (selectedCandidate) {
+  if (selectedTeammateId) {
       return (
           <TeammateDetailView 
-             candidate={selectedCandidate}
-             onBack={() => setSelectedCandidate(null)}
+             userId={selectedTeammateId} 
+             onBack={() => setSelectedTeammateId(null)}
           />
       );
   }
@@ -610,7 +621,7 @@ export const MyProjectsTab: React.FC = () => {
                     <h3 className="text-lg font-bold text-slate-800 mt-4">Recommended Candidates</h3>
                     <MatchResultsView 
                        matchData={matchData} 
-                       onSelectCandidate={handleSelectTeammate}
+                       onSelectCandidate={(id) => setSelectedTeammateId(id)}
                        onAddTeammate={handleAddTeammate}
                     />
                 </>
@@ -693,7 +704,7 @@ export const PostOpportunityTab: React.FC = () => {
   
   const [createdProjectId, setCreatedProjectId] = useState<string | number | null>(null);
   const [mlResults, setMlResults] = useState<MLMatchResponse | null>(null);
-  const [selectedCandidate, setSelectedCandidate] = useState<MLMatchCandidate | null>(null);
+  const [selectedTeammateId, setSelectedTeammateId] = useState<string | number | null>(null);
 
   useEffect(() => {
       // reset
@@ -710,7 +721,7 @@ export const PostOpportunityTab: React.FC = () => {
       });
       setMlResults(null);
       setCreatedProjectId(null);
-      setSelectedCandidate(null);
+      setSelectedTeammateId(null);
   }, []);
 
   /**
@@ -757,30 +768,25 @@ export const PostOpportunityTab: React.FC = () => {
       }
   }
 
-  const handleSelectTeammate = (candidateId: number) => {
-      if (!mlResults) return;
-      const candidate = mlResults.matches.find(m => m.resume_id === candidateId);
-      if (candidate) {
-          setSelectedCandidate(candidate);
-          setStep('TEAMMATE_DETAIL');
-      }
+  const handleSelectTeammate = (id: number) => {
+      setSelectedTeammateId(id);
+      setStep('TEAMMATE_DETAIL');
   };
 
   const handleAddTeammate = async (candidateId: number) => {
-      if (!createdProjectId || !mlResults) return;
-      
-      const candidate = mlResults.matches.find(m => m.resume_id === candidateId);
-
-      if (candidate && candidate.profile.email) {
-          try {
-             await addTeammate(createdProjectId, candidate.profile.email);
-             alert(`Successfully added ${candidate.profile.name} (${candidate.profile.email}) to the project.`);
-          } catch (e: any) {
-             console.error(e);
-             alert(`Failed to add teammate: ${e.message}`);
+      if (!createdProjectId) return;
+      try {
+          // Fetch profile to get email
+          const profile = await getUserProfileById(candidateId);
+          if (profile && profile.email) {
+             await addTeammate(createdProjectId, profile.email);
+             alert(`Successfully added ${profile.fullName} to the project.`);
+          } else {
+             alert("Could not retrieve candidate email to add.");
           }
-      } else {
-          alert("Error: Candidate email is missing from the match data.");
+      } catch (e) {
+          console.error(e);
+          alert("Failed to add teammate.");
       }
   }
 
@@ -798,7 +804,7 @@ export const PostOpportunityTab: React.FC = () => {
       });
       setMlResults(null);
       setCreatedProjectId(null);
-      setSelectedCandidate(null);
+      setSelectedTeammateId(null);
   };
 
   if (step === 'CREATING') {
@@ -893,10 +899,10 @@ export const PostOpportunityTab: React.FC = () => {
       );
   }
 
-  if (step === 'TEAMMATE_DETAIL' && selectedCandidate) {
+  if (step === 'TEAMMATE_DETAIL' && selectedTeammateId) {
       return (
           <TeammateDetailView 
-             candidate={selectedCandidate} 
+             userId={selectedTeammateId} 
              onBack={() => setStep('RESULTS')} 
           />
       );

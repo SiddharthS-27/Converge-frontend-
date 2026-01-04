@@ -32,7 +32,6 @@ export interface MLProfile {
   name: string;
   year: string;
   availability: string;
-  email?: string;
 }
 
 export interface MLLayer1 {
