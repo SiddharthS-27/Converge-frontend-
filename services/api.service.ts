@@ -1,4 +1,5 @@
-import { ParsedProfile, TeammateMatch, Opportunity, MLMatchResponse, TeammateRequest } from '../types';
+
+import { ParsedProfile, TeammateMatch, Opportunity, MLMatchResponse, TeammateRequest, RatingSubmission } from '../types';
 
 // ==============================================================================
 // CONFIGURATION
@@ -8,7 +9,9 @@ const AUTH_URL = `${BASE_URL}/auth`;
 const API_URL  = `${BASE_URL}/api`;
 
 // The Django ML Backend URL provided
-const ML_BACKEND_URL = 'https://fundamentally-historiographic-leif.ngrok-free.dev/api/project/match';
+const ML_BACKEND_BASE = 'https://fundamentally-historiographic-leif.ngrok-free.dev';
+const ML_MATCH_URL = `${ML_BACKEND_BASE}/api/project/match`;
+const ML_RATING_URL = `${ML_BACKEND_BASE}/api/ratings/submit`;
 
 /**
  * Helper: Maps Backend JSON to Frontend Opportunity Interface
@@ -26,11 +29,15 @@ const mapToFrontendOpportunity = (item: any): Opportunity => {
 
     // Process Posted By to include Name and Email
     let postedByStr = 'Anonymous';
+    let ownerEmail = '';
+
     if (item.postedBy) {
         if (typeof item.postedBy === 'object') {
             const name = item.postedBy.fullName || item.postedBy.name || null;
             const email = item.postedBy.email || null;
             
+            if (email) ownerEmail = email;
+
             if (name && email) {
                 postedByStr = `${name} (${email})`;
             } else if (name) {
@@ -69,6 +76,7 @@ const mapToFrontendOpportunity = (item: any): Opportunity => {
         subType: item.subType || undefined,
         technologies: skills, 
         postedBy: postedByStr,
+        ownerEmail: ownerEmail,
         date: dateStr,
         isPublic: (item.visibility === 'PUBLIC') || item.isPublic === true, 
         githubUrl: item.githubRepo || item.githubUrl,
@@ -302,16 +310,12 @@ export const createProject = async (formData: any): Promise<any> => {
  * 4.1. GET TEAMMATE MATCHES (ML BACKEND)
  * ==============================================================================
  * Calls the Django ML Microservice to get recommendations.
- * URL: https://fundamentally-historiographic-leif.ngrok-free.dev/api/project/match/{id}?top=5
  */
 export const getTeammateMatches = async (projectId: string | number): Promise<MLMatchResponse> => {
-    // Note: We do NOT need the Spring Boot token for the external ML service unless it's proxied.
-    // Based on requirements, we call the ngrok URL directly.
-    
     // Ensure projectId is valid
     if (!projectId) throw new Error("Project ID is required for matching.");
 
-    const url = `${ML_BACKEND_URL}/${projectId}/?top=5`;
+    const url = `${ML_MATCH_URL}/${projectId}/?top=5`;
     console.log(`[ML Service] Fetching matches from: ${url}`);
 
     try {
@@ -424,6 +428,37 @@ export const acceptTeammateRequest = async (requestId: number): Promise<boolean>
         return true;
     } catch (error) {
         console.error("Accept Request Failed:", error);
+        throw error;
+    }
+};
+
+/**
+ * ==============================================================================
+ * 4.5. SUBMIT TEAMMATE RATING (DJANGO BACKEND)
+ * ==============================================================================
+ * POST /api/ratings/submit
+ */
+export const submitTeammateRating = async (rating: RatingSubmission): Promise<boolean> => {
+    console.log("[Rating Service] Submitting rating to Django backend...", rating);
+    
+    try {
+        const response = await fetch(ML_RATING_URL, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(rating)
+        });
+
+        if (!response.ok) {
+            const err = await response.text();
+            throw new Error(err || `Failed to submit rating: ${response.status}`);
+        }
+
+        console.log("[Rating Service] Rating submitted successfully.");
+        return true;
+    } catch (error) {
+        console.error("Submit Rating Failed:", error);
         throw error;
     }
 };

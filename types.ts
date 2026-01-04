@@ -120,6 +120,7 @@ export interface Opportunity {
   subType?: 'EXTERNAL' | 'CAMPUS'; // For Open Source
   technologies: string[];
   postedBy: string;
+  ownerEmail?: string; // Added to identify ownership
   date: string;
   isPublic: boolean;
   githubUrl?: string;
@@ -133,4 +134,20 @@ export interface TeammateRequest {
     requesterEmail: string;
     status: 'PENDING' | 'ACCEPTED' | 'REJECTED';
     createdAt: string;
+}
+
+// --- RATING TYPES ---
+export interface RatingCategoryScores {
+  technical: number;
+  reliability: number;
+  communication: number;
+  initiative: number;
+  overall: number;
+}
+
+export interface RatingSubmission {
+  rater_id: string;
+  ratee_id: string;
+  project_id: string;
+  category_scores: RatingCategoryScores;
 }

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ParsedProfile, Opportunity, TeammateMatch, MLMatchResponse, TeammateRequest } from '../types';
+import { ParsedProfile, Opportunity, TeammateMatch, MLMatchResponse, TeammateRequest, Teammate, RatingSubmission } from '../types';
 import { 
   Terminal, User, Layers, Search, 
   Code, FlaskConical, Globe, Github, 
@@ -7,9 +7,9 @@ import {
   FileText, Trophy, Loader2, AlertCircle, 
   FolderGit2, ArrowLeft, BarChart, Users,
   Mail, Building2, BookOpen, GraduationCap, Download, Plus,
-  Inbox, Check, X, Clock
+  Inbox, Check, X, Clock, AlertTriangle, Star
 } from 'lucide-react';
-import { getMyProjects, getExploreProjects, createProject, getTeammateMatches, getUserProfileById, addTeammate, getProjectDetails, getTeammateRequests, acceptTeammateRequest } from '../services/api.service';
+import { getMyProjects, getExploreProjects, createProject, getTeammateMatches, getUserProfileById, addTeammate, getProjectDetails, getTeammateRequests, acceptTeammateRequest, submitTeammateRating } from '../services/api.service';
 
 /**
  * ============================================================================
@@ -94,11 +94,13 @@ interface ProjectFeedProps {
   externalData?: Opportunity[];
   externalLoading?: boolean;
   onExternalRefresh?: () => void;
+  // Prop to render custom actions on card
+  renderActions?: (item: Opportunity) => React.ReactNode;
 }
 
 const ProjectFeed: React.FC<ProjectFeedProps> = ({ 
   title, fetchFunction, emptyMessage, emptySubMessage, onItemClick,
-  externalData, externalLoading, onExternalRefresh
+  externalData, externalLoading, onExternalRefresh, renderActions
 }) => {
   const [filter, setFilter] = useState<'ALL' | 'PROJECT' | 'RESEARCH' | 'OPEN_SOURCE'>('ALL');
   const [internalItems, setInternalItems] = useState<Opportunity[]>([]);
@@ -207,7 +209,10 @@ const ProjectFeed: React.FC<ProjectFeedProps> = ({
                     </div>
                     <span className="truncate" title={item.postedBy}>{item.postedBy}</span>
                  </div>
-                 <div className="flex gap-3 shrink-0">
+                 
+                 <div className="flex gap-3 shrink-0 items-center">
+                    {renderActions && renderActions(item)}
+                    
                     {item.githubUrl && (
                       <a href={item.githubUrl} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="text-slate-400 hover:text-black transition-colors flex items-center gap-1 text-xs font-semibold">
                         <Github className="w-4 h-4" /> Code
@@ -222,6 +227,119 @@ const ProjectFeed: React.FC<ProjectFeedProps> = ({
     </div>
   );
 };
+
+/**
+ * ============================================================================
+ * COMPONENT: TEAMMATE RATING VIEW
+ * Allows the owner to rate a specific teammate.
+ * ============================================================================
+ */
+interface RatingViewProps {
+    teammate: Teammate;
+    projectId: string | number;
+    raterId: string | number;
+    onClose: () => void;
+}
+
+const RatingView: React.FC<RatingViewProps> = ({ teammate, projectId, raterId, onClose }) => {
+    const [scores, setScores] = useState({
+        technical: 2.5,
+        reliability: 2.5,
+        communication: 2.5,
+        initiative: 2.5,
+        overall: 2.5
+    });
+    const [submitting, setSubmitting] = useState(false);
+
+    const questions = [
+        { id: 'technical', label: 'Technical Contribution', desc: 'Made meaningful technical contributions. Quality of work met expectations.' },
+        { id: 'reliability', label: 'Reliability and Execution', desc: 'Met deadlines and commitments without repeated reminders.' },
+        { id: 'communication', label: 'Communication and Teamwork', desc: 'Communicated clearly, timely, and respectfully.' },
+        { id: 'initiative', label: 'Ownership and Initiative', desc: 'Took initiative beyond assigned tasks when needed.' },
+        { id: 'overall', label: 'Overall Collaboration Quality', desc: 'I would be happy to collaborate with this teammate again.' },
+    ];
+
+    const handleSubmit = async () => {
+        if (!teammate.id) return;
+        setSubmitting(true);
+        try {
+            const payload: RatingSubmission = {
+                rater_id: raterId.toString(),
+                ratee_id: teammate.id.toString(),
+                project_id: projectId.toString(),
+                category_scores: scores
+            };
+            await submitTeammateRating(payload);
+            alert(`Rating submitted for ${teammate.fullName}!`);
+            onClose();
+        } catch (e) {
+            alert("Failed to submit rating. Please try again.");
+            console.error(e);
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    const handleScoreChange = (key: string, value: string) => {
+        setScores(prev => ({ ...prev, [key]: parseFloat(value) }));
+    };
+
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 p-4">
+            <div className="bg-white rounded-xl max-w-lg w-full max-h-[90vh] overflow-y-auto flex flex-col animate-in fade-in zoom-in-95">
+                <div className="p-6 border-b border-gray-100">
+                    <h2 className="text-xl font-bold text-slate-900">Rate Teammate Performance</h2>
+                    <p className="text-sm text-slate-500 mt-1">Providing feedback for <span className="font-semibold text-slate-800">{teammate.fullName}</span></p>
+                </div>
+                
+                <div className="p-6 space-y-6">
+                    {questions.map(q => (
+                        <div key={q.id}>
+                            <div className="flex justify-between items-baseline mb-2">
+                                <label className="font-bold text-sm text-slate-800">{q.label}</label>
+                                <span className="text-xs font-mono font-bold text-converge-blue bg-blue-50 px-2 py-0.5 rounded">
+                                    {(scores as any)[q.id]} / 5
+                                </span>
+                            </div>
+                            <p className="text-xs text-slate-500 mb-3">{q.desc}</p>
+                            <input 
+                                type="range" 
+                                min="0" 
+                                max="5" 
+                                step="0.5"
+                                value={(scores as any)[q.id]}
+                                onChange={(e) => handleScoreChange(q.id, e.target.value)}
+                                className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-converge-blue"
+                            />
+                            <div className="flex justify-between text-[10px] text-slate-400 mt-1 font-mono uppercase">
+                                <span>Poor (0)</span>
+                                <span>Excellent (5)</span>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+
+                <div className="p-6 bg-slate-50 border-t border-slate-100 flex gap-3">
+                    <button 
+                        onClick={onClose} 
+                        className="flex-1 px-4 py-2 border border-slate-300 text-slate-600 rounded-lg hover:bg-white font-medium text-sm transition-colors"
+                    >
+                        Cancel
+                    </button>
+                    <button 
+                        onClick={handleSubmit} 
+                        disabled={submitting}
+                        className="flex-1 px-4 py-2 bg-converge-blue text-white rounded-lg hover:bg-blue-600 font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2"
+                    >
+                        {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                        Submit Evaluation
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+};
+
 
 /**
  * ============================================================================
@@ -557,14 +675,20 @@ interface MyProjectsTabProps {
   projects?: Opportunity[];
   loading?: boolean;
   onRefresh?: () => void;
+  currentUser?: ParsedProfile | null;
 }
 
-export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading, onRefresh }) => {
+export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading, onRefresh, currentUser }) => {
   const [selectedProject, setSelectedProject] = useState<Opportunity | null>(null);
   const [projectDetails, setProjectDetails] = useState<Opportunity | null>(null);
   const [matchData, setMatchData] = useState<MLMatchResponse | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [selectedTeammateId, setSelectedTeammateId] = useState<string | number | null>(null);
+  
+  // State for Mark Completed Flow
+  const [confirmingCompletion, setConfirmingCompletion] = useState<string | null>(null); // project id
+  const [showRatingList, setShowRatingList] = useState(false);
+  const [ratingTeammate, setRatingTeammate] = useState<Teammate | null>(null);
   
   // State to track requests sent in the current session
   const [sentRequests, setSentRequests] = useState<Set<number>>(new Set());
@@ -576,6 +700,10 @@ export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading,
         setMatchData(null);
         setProjectDetails(null);
         setSelectedTeammateId(null);
+        setConfirmingCompletion(null);
+        setShowRatingList(false);
+        setRatingTeammate(null);
+
         // Clear sent requests state when switching projects to avoid stale state
         setSentRequests(new Set());
         
@@ -612,6 +740,79 @@ export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading,
           alert("Failed to send invite.");
       }
   };
+
+  // --- Mark Completed Flow ---
+
+  const handleMarkCompletedClick = (projectId: string) => {
+      setConfirmingCompletion(projectId);
+  };
+
+  const handleConfirmCompletion = () => {
+      setConfirmingCompletion(null);
+      // Open Teammate List for Rating
+      setShowRatingList(true);
+  };
+
+  // --- Render Functions ---
+
+  // View 4: Rating Form (Modal)
+  if (ratingTeammate && selectedProject && currentUser) {
+      return (
+          <RatingView 
+             teammate={ratingTeammate} 
+             projectId={selectedProject.id}
+             raterId={currentUser.id} // Assuming currentUser has an ID from backend
+             onClose={() => setRatingTeammate(null)} 
+          />
+      );
+  }
+
+  // View 3b: Teammate List for Rating (Modal / Overlay)
+  if (showRatingList && projectDetails) {
+      const teammatesToRate = projectDetails.teammates?.filter(t => t.email !== currentUser?.email) || [];
+      
+      return (
+          <div className="fixed inset-0 z-40 bg-slate-900/50 flex items-center justify-center p-4">
+              <div className="bg-white rounded-xl max-w-2xl w-full p-6 animate-in fade-in zoom-in-95">
+                  <div className="flex justify-between items-start mb-6">
+                      <div>
+                          <h2 className="text-xl font-bold text-slate-900">Project Completed!</h2>
+                          <p className="text-slate-500">Please rate your teammates to finalize the project closure.</p>
+                      </div>
+                      <button onClick={() => setShowRatingList(false)} className="p-2 bg-slate-100 rounded-full hover:bg-slate-200 text-slate-500">
+                          <X className="w-4 h-4" />
+                      </button>
+                  </div>
+
+                  {teammatesToRate.length === 0 ? (
+                      <div className="text-center py-10 text-slate-400">
+                          <p>No other teammates found to rate.</p>
+                          <button onClick={() => setShowRatingList(false)} className="mt-4 text-converge-blue underline text-sm">Close</button>
+                      </div>
+                  ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {teammatesToRate.map((t, idx) => (
+                              <div 
+                                  key={idx} 
+                                  onClick={() => setRatingTeammate(t)}
+                                  className="border border-gray-200 rounded-lg p-4 flex items-center gap-4 hover:border-converge-blue hover:shadow-md cursor-pointer transition-all bg-slate-50 hover:bg-white"
+                              >
+                                  <div className="w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center text-slate-600 font-bold">
+                                      {t.fullName ? t.fullName.substring(0,1) : "?"}
+                                  </div>
+                                  <div>
+                                      <p className="font-bold text-slate-800">{t.fullName}</p>
+                                      <p className="text-xs text-slate-500">{t.email}</p>
+                                      <p className="text-[10px] text-converge-blue mt-1 font-semibold uppercase tracking-wider">Click to Rate</p>
+                                  </div>
+                              </div>
+                          ))}
+                      </div>
+                  )}
+              </div>
+          </div>
+      );
+  }
 
   // View 3: Teammate Detail (Drill Down)
   if (selectedTeammateId) {
@@ -694,18 +895,54 @@ export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading,
       );
   }
 
-  // View 1: List View (Uses externally passed data from Dashboard state)
+  // View 1: List View
   return (
-    <ProjectFeed 
-      title="My Projects"
-      fetchFunction={getMyProjects} 
-      emptyMessage="You haven't posted any projects yet."
-      emptySubMessage="Use the 'Post Opportunity' tab to launch your first project."
-      onItemClick={(project) => setSelectedProject(project)}
-      externalData={projects}
-      externalLoading={loading}
-      onExternalRefresh={onRefresh}
-    />
+    <>
+        <ProjectFeed 
+            title="My Projects"
+            fetchFunction={getMyProjects} 
+            emptyMessage="You haven't posted any projects yet."
+            emptySubMessage="Use the 'Post Opportunity' tab to launch your first project."
+            onItemClick={(project) => setSelectedProject(project)}
+            externalData={projects}
+            externalLoading={loading}
+            onExternalRefresh={onRefresh}
+            renderActions={(item) => {
+                // Check ownership: compare item.ownerEmail with currentUser.email
+                const isOwner = currentUser?.email && item.ownerEmail && (item.ownerEmail === currentUser.email);
+                
+                if (!isOwner) return null;
+
+                if (confirmingCompletion === item.id) {
+                    return (
+                        <div className="flex items-center gap-2 animate-in slide-in-from-right-2">
+                             <button 
+                                onClick={(e) => { e.stopPropagation(); setConfirmingCompletion(null); }}
+                                className="px-3 py-1 bg-slate-100 text-slate-600 rounded text-xs font-bold hover:bg-slate-200"
+                            >
+                                Cancel
+                            </button>
+                            <button 
+                                onClick={(e) => { e.stopPropagation(); handleConfirmCompletion(); setSelectedProject(item); }}
+                                className="px-3 py-1 bg-red-500 text-white rounded text-xs font-bold hover:bg-red-600 flex items-center gap-1 shadow-md"
+                            >
+                                <AlertTriangle className="w-3 h-3" /> Confirm?
+                            </button>
+                        </div>
+                    );
+                }
+
+                return (
+                    <button 
+                        onClick={(e) => { e.stopPropagation(); handleMarkCompletedClick(item.id); }}
+                        className="px-3 py-1 bg-emerald-100 text-emerald-700 border border-emerald-200 rounded text-[10px] font-bold uppercase tracking-wider hover:bg-emerald-200 transition-colors flex items-center gap-1"
+                    >
+                        <Check className="w-3 h-3" /> Mark Completed
+                    </button>
+                );
+            }}
+        />
+    </>
   );
 };
 

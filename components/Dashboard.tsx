@@ -91,7 +91,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
       case DashboardTab.PROFILE:
         return <ProfileTab data={profileData} loading={loading} error={error} onRetry={loadProfile} />;
       case DashboardTab.MY_PROJECTS:
-        return <MyProjectsTab projects={myProjects} loading={projectsLoading} onRefresh={fetchMyProjects} />;
+        return <MyProjectsTab projects={myProjects} loading={projectsLoading} onRefresh={fetchMyProjects} currentUser={profileData} />;
       case DashboardTab.EXPLORE:
         return <ExploreTab />;
       case DashboardTab.INBOX: // New case
