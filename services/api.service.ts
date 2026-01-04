@@ -81,9 +81,13 @@ const mapToFrontendOpportunity = (item: any): Opportunity => {
         if (extractedId === undefined) extractedId = t.uuid;
         if (extractedId === undefined) extractedId = t.memberId;
 
+        // NEW: Normalize Name to ensure 'fullName' is never undefined
+        const displayName = t.fullName || t.name || (t.user && (t.user.fullName || t.user.name)) || "Unknown Member";
+
         return {
             ...t,
-            id: extractedId
+            id: extractedId,
+            fullName: displayName // Ensure this matches the Teammate interface
         };
     });
 

@@ -307,7 +307,11 @@ const RatingView: React.FC<RatingViewProps> = ({ teammate, projectId, raterId, o
             };
             
             await submitTeammateRating(payload);
-            alert(`Rating submitted for ${teammate.fullName}!`);
+            
+            // CHANGED: Use email instead of name to ensure something valid is always shown
+            const displayIdentifier = teammate.email || "Teammate";
+            alert(`Rating submitted for ${displayIdentifier}!`);
+            
             onClose();
         } catch (e) {
             alert("Failed to submit rating. Please try again.");
@@ -326,7 +330,7 @@ const RatingView: React.FC<RatingViewProps> = ({ teammate, projectId, raterId, o
             <div className="bg-white rounded-xl max-w-lg w-full max-h-[90vh] overflow-y-auto flex flex-col animate-in fade-in zoom-in-95">
                 <div className="p-6 border-b border-gray-100">
                     <h2 className="text-xl font-bold text-slate-900">Rate Teammate Performance</h2>
-                    <p className="text-sm text-slate-500 mt-1">Providing feedback for <span className="font-semibold text-slate-800">{teammate.fullName}</span></p>
+                    <p className="text-sm text-slate-500 mt-1">Providing feedback for <span className="font-semibold text-slate-800">{teammate.fullName || (teammate as any).name || "Unknown Member"}</span></p>
                 </div>
                 
                 <div className="p-6 space-y-6">
