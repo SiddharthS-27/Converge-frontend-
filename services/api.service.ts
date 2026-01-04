@@ -503,7 +503,7 @@ export const submitTeammateRating = async (rating: RatingSubmission): Promise<bo
             },
             body: JSON.stringify(rating)
         });
-
+        console.log("Rating payload being sent:", JSON.stringify(rating, null, 2));
         if (!response.ok) {
             const err = await response.text();
             throw new Error(err || `Failed to submit rating: ${response.status}`);
