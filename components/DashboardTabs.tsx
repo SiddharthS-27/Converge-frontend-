@@ -721,6 +721,7 @@ interface MyProjectsTabProps {
 
 export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading, onRefresh, currentUser }) => {
   const [selectedProject, setSelectedProject] = useState<Opportunity | null>(null);
+  const [ratingProject, setRatingProject] = useState<Opportunity | null>(null); // New State to track rating context independently
   const [projectDetails, setProjectDetails] = useState<Opportunity | null>(null);
   const [matchData, setMatchData] = useState<MLMatchResponse | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -734,47 +735,51 @@ export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading,
   // State to track requests sent in the current session
   const [sentRequests, setSentRequests] = useState<Set<number>>(new Set());
 
-  // When a project is selected, fetch details AND matches
+  // When a project is selected (View Detail) OR marked for rating (Rating Overlay), fetch details
   useEffect(() => {
-    if (selectedProject) {
+    const targetProject = selectedProject || ratingProject;
+    
+    if (targetProject) {
         setDetailLoading(true);
-        setMatchData(null);
-        setProjectDetails(null);
-        setSelectedTeammateId(null);
-        setConfirmingCompletion(null);
-        // FIX: Removed setShowRatingList(false) and setRatingTeammate(null) from here
-        // to prevent closing the modal when selectedProject updates via handleConfirmCompletion.
-
-        // Clear sent requests state when switching projects to avoid stale state
-        setSentRequests(new Set());
+        // Clean up data only if we are fully switching context, 
+        // but for rating overlay over list, we don't want to nuke the list.
+        // We just fetch data.
         
-        // Execute both fetches in parallel
-        Promise.all([
-            getProjectDetails(selectedProject.id),
-            getTeammateMatches(selectedProject.id)
-        ]).then(([details, matches]) => {
+        // Always fetch project details (needed for both views)
+        const promises: Promise<any>[] = [getProjectDetails(targetProject.id)];
+        
+        // Only fetch AI matches if we are in the Detailed View
+        if (selectedProject) {
+             promises.push(getTeammateMatches(targetProject.id));
+             // Also reset matchData when entering detail view
+             setMatchData(null);
+        } else {
+             // If rating, we don't strictly need matches, so we skip to save bandwidth/ML calls
+        }
+        
+        Promise.all(promises).then((results) => {
+            const details = results[0];
+            const matches = results[1] as MLMatchResponse | undefined;
+
             setProjectDetails(details);
-            setMatchData(matches);
+            if (matches) setMatchData(matches);
             
             // --- AUTO-HEAL: USER ID RECOVERY ---
-            // If we don't have a Rater ID in localStorage/Profile, try to find it in the project team
-            // by matching the current logged-in email.
             if (currentUser && currentUser.email && (!currentUser.id || !localStorage.getItem('userId'))) {
                 const meInProject = details.teammates?.find((t: any) => t.email === currentUser.email);
                 if (meInProject && meInProject.id) {
                     console.log("[Auto-Heal] Recovered missing User ID from project data:", meInProject.id);
                     localStorage.setItem('userId', meInProject.id.toString());
-                    currentUser.id = meInProject.id; // Update state object ref
+                    currentUser.id = meInProject.id;
                 }
             }
-
         }).catch(err => {
             console.error("Failed to load project data", err);
         }).finally(() => {
             setDetailLoading(false);
         });
     }
-  }, [selectedProject, currentUser]);
+  }, [selectedProject, ratingProject, currentUser]);
 
   const handleAddTeammate = async (candidateId: number) => {
       if (!selectedProject) return;
@@ -804,101 +809,31 @@ export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading,
   const handleConfirmCompletion = (project: Opportunity) => {
       setConfirmingCompletion(null);
       // Open Teammate List for Rating
-      // FIX: Set showRatingList BEFORE setting selectedProject so the intent persists
+      // FIX: Set ratingProject instead of selectedProject to prevent navigating to Detail Page
+      setRatingProject(project); 
       setShowRatingList(true);
-      setSelectedProject(project); 
   };
+
+  const handleCloseRating = () => {
+      setShowRatingList(false);
+      setRatingProject(null);
+      setRatingTeammate(null);
+  }
 
   // Explicit handlers for navigation to reset rating state
   const handleBackToFeed = () => {
       setSelectedProject(null);
-      setShowRatingList(false);
-      setRatingTeammate(null);
+      handleCloseRating();
   };
 
   const handleProjectClick = (project: Opportunity) => {
       setSelectedProject(project);
-      setShowRatingList(false);
-      setRatingTeammate(null);
+      handleCloseRating();
   }
 
   // --- Render Functions ---
 
-  // View 4: Rating Form (Modal)
-  if (ratingTeammate && selectedProject && currentUser) {
-      // Use resume_id if available, otherwise id
-      const raterId = currentUser.resume_id || currentUser.resumeId || currentUser.id;
-      
-      return (
-          <RatingView 
-             teammate={ratingTeammate} 
-             projectId={selectedProject.id}
-             raterId={raterId} 
-             onClose={() => setRatingTeammate(null)} 
-          />
-      );
-  }
-
-  // View 3b: Teammate List for Rating (Modal / Overlay)
-  if (showRatingList) {
-      // Loading State for Modal
-      if (detailLoading || !projectDetails) {
-           return (
-               <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm">
-                   <div className="bg-white p-4 rounded-xl flex items-center gap-3 shadow-xl">
-                       <Loader2 className="w-6 h-6 animate-spin text-converge-blue" />
-                       <span className="font-medium text-slate-700">Loading Team Data...</span>
-                   </div>
-               </div>
-           );
-      }
-
-      const teammatesToRate = projectDetails.teammates?.filter(t => t.email !== currentUser?.email) || [];
-      
-      return (
-          <div className="fixed inset-0 z-40 bg-slate-900/50 flex items-center justify-center p-4">
-              <div className="bg-white rounded-xl max-w-2xl w-full p-6 animate-in fade-in zoom-in-95">
-                  <div className="flex justify-between items-start mb-6">
-                      <div>
-                          <h2 className="text-xl font-bold text-slate-900">Project Completed!</h2>
-                          <p className="text-slate-500">Please rate your teammates to finalize the project closure.</p>
-                      </div>
-                      <button onClick={() => setShowRatingList(false)} className="p-2 bg-slate-100 rounded-full hover:bg-slate-200 text-slate-500">
-                          <X className="w-4 h-4" />
-                      </button>
-                  </div>
-
-                  {teammatesToRate.length === 0 ? (
-                      <div className="text-center py-10 text-slate-400">
-                          <p>No other teammates found to rate.</p>
-                          <button onClick={() => setShowRatingList(false)} className="mt-4 text-converge-blue underline text-sm">Close</button>
-                      </div>
-                  ) : (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          {teammatesToRate.map((t, idx) => (
-                              <div 
-                                  key={idx} 
-                                  onClick={() => setRatingTeammate(t)}
-                                  className="border border-gray-200 rounded-lg p-4 flex items-center gap-4 hover:border-converge-blue hover:shadow-md cursor-pointer transition-all bg-slate-50 hover:bg-white"
-                              >
-                                  <div className="w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center text-slate-600 font-bold">
-                                      {t.fullName ? t.fullName.substring(0,1) : "?"}
-                                  </div>
-                                  <div>
-                                      <p className="font-bold text-slate-800">{t.fullName}</p>
-                                      <p className="text-xs text-slate-500">{t.email}</p>
-                                      <p className="text-[10px] text-converge-blue mt-1 font-semibold uppercase tracking-wider">Click to Rate</p>
-                                  </div>
-                              </div>
-                          ))}
-                      </div>
-                  )}
-              </div>
-          </div>
-      );
-  }
-
-  // View 3: Teammate Detail (Drill Down)
+  // View 3: Teammate Detail (Drill Down) - Highest Priority Full Screen View
   if (selectedTeammateId) {
       return (
           <TeammateDetailView 
@@ -908,7 +843,7 @@ export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading,
       );
   }
 
-  // View 2: Detailed Project View
+  // View 2: Detailed Project View - Full Screen View
   if (selectedProject) {
       return (
         <div className="space-y-6">
@@ -979,9 +914,72 @@ export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading,
       );
   }
 
-  // View 1: List View
+  // View 1: List View (Default)
+  // Logic: Show the Project Feed, and if Rating is active, show the Rating Overlays ON TOP.
   return (
     <>
+        {/* Rating View Modal (View 4) */}
+        {ratingTeammate && ratingProject && currentUser && (
+             <RatingView 
+                teammate={ratingTeammate} 
+                projectId={ratingProject.id}
+                raterId={currentUser.resume_id || currentUser.resumeId || currentUser.id || localStorage.getItem('userId') || 0} 
+                onClose={() => setRatingTeammate(null)} 
+             />
+        )}
+
+        {/* Teammate Selection List Modal (View 3b) */}
+        {showRatingList && (
+             <div className="fixed inset-0 z-40 bg-slate-900/50 flex items-center justify-center p-4 backdrop-blur-sm">
+                {(detailLoading || !projectDetails) ? (
+                    <div className="bg-white p-4 rounded-xl flex items-center gap-3 shadow-xl">
+                        <Loader2 className="w-6 h-6 animate-spin text-converge-blue" />
+                        <span className="font-medium text-slate-700">Loading Team Data...</span>
+                    </div>
+                ) : (
+                    <div className="bg-white rounded-xl max-w-2xl w-full p-6 animate-in fade-in zoom-in-95 shadow-2xl">
+                        <div className="flex justify-between items-start mb-6">
+                            <div>
+                                <h2 className="text-xl font-bold text-slate-900">Project Completed!</h2>
+                                <p className="text-slate-500">Please rate your teammates to finalize the project closure.</p>
+                            </div>
+                            <button onClick={handleCloseRating} className="p-2 bg-slate-100 rounded-full hover:bg-slate-200 text-slate-500">
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        {(!projectDetails.teammates || projectDetails.teammates.filter(t => t.email !== currentUser?.email).length === 0) ? (
+                            <div className="text-center py-10 text-slate-400">
+                                <p>No other teammates found to rate.</p>
+                                <button onClick={handleCloseRating} className="mt-4 text-converge-blue underline text-sm">Close</button>
+                            </div>
+                        ) : (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                {projectDetails.teammates
+                                    .filter(t => t.email !== currentUser?.email)
+                                    .map((t, idx) => (
+                                    <div 
+                                        key={idx} 
+                                        onClick={() => setRatingTeammate(t)}
+                                        className="border border-gray-200 rounded-lg p-4 flex items-center gap-4 hover:border-converge-blue hover:shadow-md cursor-pointer transition-all bg-slate-50 hover:bg-white"
+                                    >
+                                        <div className="w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center text-slate-600 font-bold">
+                                            {t.fullName ? t.fullName.substring(0,1) : "?"}
+                                        </div>
+                                        <div>
+                                            <p className="font-bold text-slate-800">{t.fullName}</p>
+                                            <p className="text-xs text-slate-500">{t.email}</p>
+                                            <p className="text-[10px] text-converge-blue mt-1 font-semibold uppercase tracking-wider">Click to Rate</p>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                )}
+            </div>
+        )}
+
         <ProjectFeed 
             title="My Projects"
             fetchFunction={getMyProjects} 
