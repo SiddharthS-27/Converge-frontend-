@@ -260,12 +260,20 @@ const RatingView: React.FC<RatingViewProps> = ({ teammate, projectId, raterId, o
     ];
 
     const handleSubmit = async () => {
-        if (!teammate.id) return;
+        // Robust ID check: try 'id', 'resumeId' (common mismatch in integration)
+        const rateeId = teammate.id || (teammate as any).resumeId || (teammate as any).resume_id;
+
+        if (!rateeId || !raterId) {
+             console.error("Missing IDs for Rating:", { rateeId, raterId, teammate });
+             alert("Error: Missing ID for teammate or rater. Cannot submit rating.");
+             return;
+        }
+
         setSubmitting(true);
         try {
             const payload: RatingSubmission = {
                 rater_id: raterId.toString(),
-                ratee_id: teammate.id.toString(),
+                ratee_id: rateeId.toString(),
                 project_id: projectId.toString(),
                 category_scores: scores
             };
@@ -772,11 +780,14 @@ export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading,
 
   // View 4: Rating Form (Modal)
   if (ratingTeammate && selectedProject && currentUser) {
+      // Use resume_id if available, otherwise id
+      const raterId = currentUser.resume_id || currentUser.resumeId || currentUser.id;
+      
       return (
           <RatingView 
              teammate={ratingTeammate} 
              projectId={selectedProject.id}
-             raterId={currentUser.id} // Assuming currentUser has an ID from backend
+             raterId={raterId} 
              onClose={() => setRatingTeammate(null)} 
           />
       );

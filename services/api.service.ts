@@ -66,7 +66,12 @@ const mapToFrontendOpportunity = (item: any): Opportunity => {
     }
 
     // Process Teammates if available
-    const teammates = item.teammates || [];
+    // Robustly map IDs to ensure we can rate them later
+    const teammates = (item.teammates || []).map((t: any) => ({
+        ...t,
+        // Ensure we capture the ID, checking common backend variations
+        id: t.id || t.resumeId || t.resume_id || t.userId
+    }));
 
     return {
         id: item.id?.toString() || Math.random().toString(),
@@ -445,7 +450,9 @@ export const submitTeammateRating = async (rating: RatingSubmission): Promise<bo
         const response = await fetch(ML_RATING_URL, {
             method: 'POST',
             headers: {
-                'Content-Type': 'application/json'
+                'Content-Type': 'application/json',
+                // Ngrok Skip Warning: Essential when calling ngrok free tier programmatically
+                'ngrok-skip-browser-warning': 'true'
             },
             body: JSON.stringify(rating)
         });
