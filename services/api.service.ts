@@ -113,6 +113,13 @@ export const loginUser = async (email: string, password: string): Promise<boolea
     
     if (data.token) {
         localStorage.setItem('token', data.token);
+        
+        // Capture User ID if present (Crucial for Ratings)
+        const uId = data.id || data.userId || data.user_id;
+        if (uId) {
+            localStorage.setItem('userId', uId.toString());
+        }
+
         console.log("[Auth Service] Authentication successful. Token stored.");
     } else {
         console.warn("[Auth Service] No token received in login response.");
@@ -171,6 +178,13 @@ export const registerUser = async (
     const data = await response.json();
     if (data.token) {
         localStorage.setItem('token', data.token);
+        
+        // Capture User ID if present
+        const uId = data.id || data.userId || data.user_id;
+        if (uId) {
+            localStorage.setItem('userId', uId.toString());
+        }
+
         console.log("[Auth Service] Registration successful. Token stored.");
     }
 
@@ -205,6 +219,7 @@ export const getProfile = async (): Promise<ParsedProfile> => {
     if (response.status === 401 || response.status === 403) {
         if (response.status === 401) {
              localStorage.removeItem('token');
+             localStorage.removeItem('userId');
              throw new Error("Session expired. Please login again.");
         }
         throw new Error("Access Denied (403). Backend rejected the request. Check Backend CORS logs.");
@@ -220,6 +235,16 @@ export const getProfile = async (): Promise<ParsedProfile> => {
     }
 
     const data = await response.json();
+
+    // INJECT ID FROM LOCALSTORAGE IF MISSING
+    // This fixes the "Missing Rater ID" issue if the profile endpoint only returns graph data
+    if (!data.id && !data.userId) {
+        const storedId = localStorage.getItem('userId');
+        if (storedId) {
+            data.id = storedId;
+        }
+    }
+
     return data;
 
   } catch (error: any) {

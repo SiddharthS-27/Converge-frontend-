@@ -263,8 +263,11 @@ const RatingView: React.FC<RatingViewProps> = ({ teammate, projectId, raterId, o
         // Robust ID check: try 'id', 'resumeId' (common mismatch in integration)
         const rateeId = teammate.id || (teammate as any).resumeId || (teammate as any).resume_id;
 
-        if (!rateeId || !raterId) {
-             console.error("Missing IDs for Rating:", { rateeId, raterId, teammate });
+        // Fallback for missing Rater ID from localStorage
+        const finalRaterId = raterId || localStorage.getItem('userId');
+
+        if (!rateeId || !finalRaterId) {
+             console.error("Missing IDs for Rating:", { rateeId, finalRaterId, teammate });
              alert("Error: Missing ID for teammate or rater. Cannot submit rating.");
              return;
         }
@@ -272,7 +275,7 @@ const RatingView: React.FC<RatingViewProps> = ({ teammate, projectId, raterId, o
         setSubmitting(true);
         try {
             const payload: RatingSubmission = {
-                rater_id: raterId.toString(),
+                rater_id: finalRaterId.toString(),
                 ratee_id: rateeId.toString(),
                 project_id: projectId.toString(),
                 category_scores: scores
