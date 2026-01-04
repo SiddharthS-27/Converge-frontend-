@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { ParsedProfile, Opportunity, TeammateMatch, MLMatchResponse, TeammateRequest, Teammate, RatingSubmission } from '../types';
 import { 
@@ -702,8 +701,8 @@ export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading,
         setProjectDetails(null);
         setSelectedTeammateId(null);
         setConfirmingCompletion(null);
-        setShowRatingList(false);
-        setRatingTeammate(null);
+        // FIX: Removed setShowRatingList(false) and setRatingTeammate(null) from here
+        // to prevent closing the modal when selectedProject updates via handleConfirmCompletion.
 
         // Clear sent requests state when switching projects to avoid stale state
         setSentRequests(new Set());
@@ -748,11 +747,26 @@ export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading,
       setConfirmingCompletion(projectId);
   };
 
-  const handleConfirmCompletion = () => {
+  const handleConfirmCompletion = (project: Opportunity) => {
       setConfirmingCompletion(null);
       // Open Teammate List for Rating
+      // FIX: Set showRatingList BEFORE setting selectedProject so the intent persists
       setShowRatingList(true);
+      setSelectedProject(project); 
   };
+
+  // Explicit handlers for navigation to reset rating state
+  const handleBackToFeed = () => {
+      setSelectedProject(null);
+      setShowRatingList(false);
+      setRatingTeammate(null);
+  };
+
+  const handleProjectClick = (project: Opportunity) => {
+      setSelectedProject(project);
+      setShowRatingList(false);
+      setRatingTeammate(null);
+  }
 
   // --- Render Functions ---
 
@@ -769,7 +783,19 @@ export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading,
   }
 
   // View 3b: Teammate List for Rating (Modal / Overlay)
-  if (showRatingList && projectDetails) {
+  if (showRatingList) {
+      // Loading State for Modal
+      if (detailLoading || !projectDetails) {
+           return (
+               <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm">
+                   <div className="bg-white p-4 rounded-xl flex items-center gap-3 shadow-xl">
+                       <Loader2 className="w-6 h-6 animate-spin text-converge-blue" />
+                       <span className="font-medium text-slate-700">Loading Team Data...</span>
+                   </div>
+               </div>
+           );
+      }
+
       const teammatesToRate = projectDetails.teammates?.filter(t => t.email !== currentUser?.email) || [];
       
       return (
@@ -830,7 +856,7 @@ export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading,
       return (
         <div className="space-y-6">
             <button 
-                onClick={() => setSelectedProject(null)}
+                onClick={handleBackToFeed}
                 className="flex items-center text-sm font-medium text-slate-500 hover:text-converge-blue transition-colors mb-4"
             >
                 <ArrowLeft className="w-4 h-4 mr-2" /> Back to My Projects
@@ -904,7 +930,7 @@ export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading,
             fetchFunction={getMyProjects} 
             emptyMessage="You haven't posted any projects yet."
             emptySubMessage="Use the 'Post Opportunity' tab to launch your first project."
-            onItemClick={(project) => setSelectedProject(project)}
+            onItemClick={handleProjectClick}
             externalData={projects}
             externalLoading={loading}
             onExternalRefresh={onRefresh}
@@ -924,7 +950,7 @@ export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading,
                                 Cancel
                             </button>
                             <button 
-                                onClick={(e) => { e.stopPropagation(); handleConfirmCompletion(); setSelectedProject(item); }}
+                                onClick={(e) => { e.stopPropagation(); handleConfirmCompletion(item); }}
                                 className="px-3 py-1 bg-red-500 text-white rounded text-xs font-bold hover:bg-red-600 flex items-center gap-1 shadow-md"
                             >
                                 <AlertTriangle className="w-3 h-3" /> Confirm?
