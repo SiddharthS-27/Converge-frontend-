@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { getProfile } from '../services/api.service';
-import { ParsedProfile, DashboardTab } from '../types';
+import { getProfile, getMyProjects } from '../services/api.service';
+import { ParsedProfile, DashboardTab, Opportunity } from '../types';
 import { 
   Hexagon, LogOut, Terminal, Layers, 
   User, UploadCloud, Search, PlusCircle, Trophy,
@@ -34,6 +34,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
   const [error, setError] = useState<string | null>(null);
   const [profileData, setProfileData] = useState<ParsedProfile | null>(null);
 
+  // State for My Projects (Lifted up to allow updates from Inbox)
+  const [myProjects, setMyProjects] = useState<Opportunity[]>([]);
+  const [projectsLoading, setProjectsLoading] = useState(false);
+
   const loadProfile = useCallback(async () => {
     try {
       setLoading(true);
@@ -51,9 +55,28 @@ export const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
     }
   }, []);
 
+  const fetchMyProjects = useCallback(async () => {
+    setProjectsLoading(true);
+    try {
+        const data = await getMyProjects();
+        setMyProjects(data);
+    } catch (e) {
+        console.error("Failed to load projects", e);
+    } finally {
+        setProjectsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     loadProfile();
   }, [loadProfile]);
+
+  // Fetch projects when My Projects tab becomes active
+  useEffect(() => {
+    if (activeTab === DashboardTab.MY_PROJECTS) {
+        fetchMyProjects();
+    }
+  }, [activeTab, fetchMyProjects]);
 
   const handleLogout = () => {
     localStorage.removeItem('token');
@@ -68,11 +91,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
       case DashboardTab.PROFILE:
         return <ProfileTab data={profileData} loading={loading} error={error} onRetry={loadProfile} />;
       case DashboardTab.MY_PROJECTS:
-        return <MyProjectsTab />;
+        return <MyProjectsTab projects={myProjects} loading={projectsLoading} onRefresh={fetchMyProjects} />;
       case DashboardTab.EXPLORE:
         return <ExploreTab />;
       case DashboardTab.INBOX: // New case
-        return <TeammateRequestsTab />;
+        return <TeammateRequestsTab onProjectUpdate={fetchMyProjects} />;
       case DashboardTab.UPLOAD:
         return <UploadResumeTab />;
       case DashboardTab.POST:

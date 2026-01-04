@@ -89,25 +89,43 @@ interface ProjectFeedProps {
   fetchFunction: () => Promise<Opportunity[]>;
   emptyMessage: string;
   emptySubMessage?: string;
-  onItemClick?: (item: Opportunity) => void; // Optional click handler
+  onItemClick?: (item: Opportunity) => void;
+  // New props for externally controlled data (e.g., from Dashboard state)
+  externalData?: Opportunity[];
+  externalLoading?: boolean;
+  onExternalRefresh?: () => void;
 }
 
-const ProjectFeed: React.FC<ProjectFeedProps> = ({ title, fetchFunction, emptyMessage, emptySubMessage, onItemClick }) => {
+const ProjectFeed: React.FC<ProjectFeedProps> = ({ 
+  title, fetchFunction, emptyMessage, emptySubMessage, onItemClick,
+  externalData, externalLoading, onExternalRefresh
+}) => {
   const [filter, setFilter] = useState<'ALL' | 'PROJECT' | 'RESEARCH' | 'OPEN_SOURCE'>('ALL');
-  const [items, setItems] = useState<Opportunity[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [internalItems, setInternalItems] = useState<Opportunity[]>([]);
+  const [internalLoading, setInternalLoading] = useState(true);
+
+  // Determine if we are using external data or internal state
+  const isControlled = externalData !== undefined;
+  const items = isControlled ? externalData! : internalItems;
+  const loading = isControlled ? (externalLoading || false) : internalLoading;
 
   const fetchFeed = () => {
-    setLoading(true);
-    fetchFunction()
-      .then(data => setItems(data))
-      .catch(err => console.error(err))
-      .finally(() => setLoading(false));
+    if (isControlled && onExternalRefresh) {
+        onExternalRefresh();
+    } else if (!isControlled) {
+        setInternalLoading(true);
+        fetchFunction()
+            .then(data => setInternalItems(data))
+            .catch(err => console.error(err))
+            .finally(() => setInternalLoading(false));
+    }
   };
 
   useEffect(() => {
-    fetchFeed();
-  }, [fetchFunction]);
+    if (!isControlled) {
+        fetchFeed();
+    }
+  }, [fetchFunction, isControlled]);
 
   const filteredItems = items.filter(item => {
     if (filter === 'ALL') return true;
@@ -535,11 +553,17 @@ const MatchResultsView: React.FC<MatchResultsViewProps> = ({ matchData, onSelect
  * TAB 2: MY PROJECTS TAB
  * ============================================================================
  */
-export const MyProjectsTab: React.FC = () => {
+interface MyProjectsTabProps {
+  projects?: Opportunity[];
+  loading?: boolean;
+  onRefresh?: () => void;
+}
+
+export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading, onRefresh }) => {
   const [selectedProject, setSelectedProject] = useState<Opportunity | null>(null);
   const [projectDetails, setProjectDetails] = useState<Opportunity | null>(null);
   const [matchData, setMatchData] = useState<MLMatchResponse | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
   const [selectedTeammateId, setSelectedTeammateId] = useState<string | number | null>(null);
   
   // State to track requests sent in the current session
@@ -548,7 +572,7 @@ export const MyProjectsTab: React.FC = () => {
   // When a project is selected, fetch details AND matches
   useEffect(() => {
     if (selectedProject) {
-        setLoading(true);
+        setDetailLoading(true);
         setMatchData(null);
         setProjectDetails(null);
         setSelectedTeammateId(null);
@@ -565,7 +589,7 @@ export const MyProjectsTab: React.FC = () => {
         }).catch(err => {
             console.error("Failed to load project data", err);
         }).finally(() => {
-            setLoading(false);
+            setDetailLoading(false);
         });
     }
   }, [selectedProject]);
@@ -619,7 +643,7 @@ export const MyProjectsTab: React.FC = () => {
                 <h3 className="text-sm font-bold text-slate-500 uppercase tracking-wider mb-4 flex items-center gap-2">
                     <Users className="w-4 h-4" /> Current Team
                 </h3>
-                {loading ? (
+                {detailLoading ? (
                     <div className="text-sm text-slate-400">Loading team...</div>
                 ) : projectDetails && projectDetails.teammates && projectDetails.teammates.length > 0 ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
@@ -644,7 +668,7 @@ export const MyProjectsTab: React.FC = () => {
                 )}
             </div>
 
-            {loading ? (
+            {detailLoading ? (
                 <div className="flex flex-col items-center justify-center py-20 bg-slate-50 rounded-xl border border-dashed border-slate-200">
                     <Loader2 className="w-8 h-8 animate-spin text-converge-violet mb-4" />
                     <p className="text-slate-500 font-medium">Querying ML Model...</p>
@@ -670,7 +694,7 @@ export const MyProjectsTab: React.FC = () => {
       );
   }
 
-  // View 1: List View
+  // View 1: List View (Uses externally passed data from Dashboard state)
   return (
     <ProjectFeed 
       title="My Projects"
@@ -678,6 +702,9 @@ export const MyProjectsTab: React.FC = () => {
       emptyMessage="You haven't posted any projects yet."
       emptySubMessage="Use the 'Post Opportunity' tab to launch your first project."
       onItemClick={(project) => setSelectedProject(project)}
+      externalData={projects}
+      externalLoading={loading}
+      onExternalRefresh={onRefresh}
     />
   );
 };
@@ -703,7 +730,11 @@ export const ExploreTab: React.FC = () => {
  * TAB 2c: INBOX (TEAMMATE REQUESTS)
  * ============================================================================
  */
-export const TeammateRequestsTab: React.FC = () => {
+interface TeammateRequestsTabProps {
+    onProjectUpdate?: () => void;
+}
+
+export const TeammateRequestsTab: React.FC<TeammateRequestsTabProps> = ({ onProjectUpdate }) => {
   const [requests, setRequests] = useState<TeammateRequest[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -722,8 +753,15 @@ export const TeammateRequestsTab: React.FC = () => {
   const handleAccept = async (requestId: number) => {
     try {
       await acceptTeammateRequest(requestId);
-      // Immediately remove from UI upon success
-      setRequests(prev => prev.filter(r => r.requestId !== requestId));
+      
+      // 1. Refresh Inbox to remove the accepted item
+      fetchRequests();
+
+      // 2. Trigger update in parent (Dashboard) to refresh My Projects
+      if (onProjectUpdate) {
+         onProjectUpdate();
+      }
+
       alert("Request accepted! Check 'My Projects' to see the project.");
     } catch (e: any) {
       alert("Failed to accept request.");
