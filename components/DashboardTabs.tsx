@@ -695,7 +695,7 @@ export const TeammateRequestsTab: React.FC = () => {
   const handleAccept = async (requestId: number) => {
     try {
       await acceptTeammateRequest(requestId);
-      setRequests(prev => prev.filter(r => r.id !== requestId));
+      setRequests(prev => prev.filter(r => r.requestId !== requestId));
       alert("Request accepted! Check 'My Projects' to see the project.");
     } catch (e: any) {
       alert("Failed to accept request.");
@@ -705,7 +705,7 @@ export const TeammateRequestsTab: React.FC = () => {
   const handleReject = (requestId: number) => {
     // UI Only dismissal as per requirement (no backend endpoint provided)
     if (confirm("Reject this request? It will be removed from your view.")) {
-       setRequests(prev => prev.filter(r => r.id !== requestId));
+       setRequests(prev => prev.filter(r => r.requestId !== requestId));
     }
   };
 
@@ -729,7 +729,7 @@ export const TeammateRequestsTab: React.FC = () => {
        ) : (
          <div className="grid gap-4">
            {requests.map(req => (
-             <div key={req.id} className="bg-white border border-gray-200 p-5 rounded-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4 hover:shadow-md transition-all">
+             <div key={req.requestId} className="bg-white border border-gray-200 p-5 rounded-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4 hover:shadow-md transition-all">
                 <div>
                    <div className="flex items-center gap-2 mb-1">
                       <span className="bg-blue-50 text-blue-600 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider">Project Invite</span>
@@ -741,13 +741,13 @@ export const TeammateRequestsTab: React.FC = () => {
                 
                 <div className="flex items-center gap-2 w-full md:w-auto">
                    <button 
-                     onClick={() => handleReject(req.id)}
+                     onClick={() => handleReject(req.requestId)}
                      className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-2 bg-slate-50 text-slate-600 font-medium rounded-lg hover:bg-red-50 hover:text-red-600 transition-colors text-sm border border-slate-200 hover:border-red-200"
                    >
                      <X className="w-4 h-4" /> Reject
                    </button>
                    <button 
-                     onClick={() => handleAccept(req.id)}
+                     onClick={() => handleAccept(req.requestId)}
                      className="flex-1 md:flex-none flex items-center justify-center gap-2 px-6 py-2 bg-converge-emerald text-white font-bold rounded-lg hover:bg-emerald-600 transition-colors text-sm shadow-md shadow-emerald-500/20"
                    >
                      <Check className="w-4 h-4" /> Accept

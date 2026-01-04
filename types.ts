@@ -128,7 +128,7 @@ export interface Opportunity {
 
 // Represents an incoming teammate request
 export interface TeammateRequest {
-    id: number;
+    requestId: number; // Changed from id to match backend
     projectTitle: string;
     requesterEmail: string;
     status: 'PENDING' | 'ACCEPTED' | 'REJECTED';
