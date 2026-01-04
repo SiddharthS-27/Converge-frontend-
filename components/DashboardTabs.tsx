@@ -554,6 +554,21 @@ interface MatchResultsViewProps {
 }
 
 const MatchResultsView: React.FC<MatchResultsViewProps> = ({ matchData, onSelectCandidate, onAddTeammate, sentRequests }) => {
+    // Helper to robustly extract rating
+    const getRatingValue = (r: any): number | null => {
+        if (typeof r === 'number') return r;
+        if (r && typeof r === 'object') {
+            // Check specific keys that might hold the average
+            if (typeof r.average === 'number') return r.average;
+            if (typeof r.overall === 'number') return r.overall;
+            if (typeof r.value === 'number') return r.value;
+            // Fallback: If it contains numeric values, average them
+            const values = Object.values(r).filter(v => typeof v === 'number') as number[];
+            if (values.length > 0) return values.reduce((a, b) => a + b, 0) / values.length;
+        }
+        return null;
+    };
+
     return (
         <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-6 pb-20">
             
@@ -586,6 +601,7 @@ const MatchResultsView: React.FC<MatchResultsViewProps> = ({ matchData, onSelect
                 {matchData.matches.map((match, idx) => {
                     // Check if request already sent
                     const isRequestSent = sentRequests?.has(match.resume_id);
+                    const ratingValue = getRatingValue(match.ratings);
 
                     return (
                         <div 
@@ -606,10 +622,10 @@ const MatchResultsView: React.FC<MatchResultsViewProps> = ({ matchData, onSelect
                                 </div>
                                 
                                 {/* NEW: Rating Display */}
-                                {match.rating !== undefined && match.rating > 0 && (
+                                {ratingValue !== null && ratingValue > 0 && (
                                     <div className="flex items-center justify-center gap-1 bg-amber-50 px-2 py-1 rounded-full border border-amber-100 mt-1 shadow-sm">
                                         <Star className="w-3 h-3 text-amber-500 fill-amber-500" />
-                                        <span className="text-xs font-bold text-amber-700">{match.rating.toFixed(1)}</span>
+                                        <span className="text-xs font-bold text-amber-700">{ratingValue.toFixed(1)}</span>
                                     </div>
                                 )}
                             </div>

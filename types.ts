@@ -63,7 +63,7 @@ export interface MLMatchCandidate {
   layer2_trust: MLLayer2;
   scoring_formula: MLScoring;
   profile: MLProfile;
-  rating?: number; // Added rating field (0-5 stars)
+  ratings?: any; // Updated to match backend "ratings": global_rating_data
 }
 
 export interface MLProjectMetadata {
