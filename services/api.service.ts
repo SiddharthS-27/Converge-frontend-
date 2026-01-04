@@ -11,7 +11,8 @@ const API_URL  = `${BASE_URL}/api`;
 // The Django ML Backend URL provided
 const ML_BACKEND_BASE = 'https://fundamentally-historiographic-leif.ngrok-free.dev';
 const ML_MATCH_URL = `${ML_BACKEND_BASE}/api/project/match`;
-const ML_RATING_URL = `${ML_BACKEND_BASE}/api/ratings/submit`;
+// Added trailing slash to ensure Django matches the route correctly (fixes 404)
+const ML_RATING_URL = `${ML_BACKEND_BASE}/api/ratings/submit/`;
 
 /**
  * Helper: Maps Backend JSON to Frontend Opportunity Interface

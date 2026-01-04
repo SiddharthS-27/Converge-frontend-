@@ -297,12 +297,15 @@ const RatingView: React.FC<RatingViewProps> = ({ teammate, projectId, raterId, o
 
         setSubmitting(true);
         try {
+            // STRICT CASTING TO NUMBER
+            // Ensure values sent to backend are integers, not strings
             const payload: RatingSubmission = {
-                rater_id: finalRaterId.toString(),
-                ratee_id: rateeId.toString(),
-                project_id: projectId.toString(),
+                rater_id: Number(finalRaterId),
+                ratee_id: Number(rateeId),
+                project_id: Number(projectId),
                 category_scores: scores
             };
+            
             await submitTeammateRating(payload);
             alert(`Rating submitted for ${teammate.fullName}!`);
             onClose();

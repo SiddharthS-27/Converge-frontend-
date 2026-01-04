@@ -146,8 +146,8 @@ export interface RatingCategoryScores {
 }
 
 export interface RatingSubmission {
-  rater_id: string;
-  ratee_id: string;
-  project_id: string;
+  rater_id: number;
+  ratee_id: number;
+  project_id: number;
   category_scores: RatingCategoryScores;
 }
