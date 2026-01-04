@@ -1,4 +1,4 @@
-import { ParsedProfile, TeammateMatch, Opportunity, MLMatchResponse } from '../types';
+import { ParsedProfile, TeammateMatch, Opportunity, MLMatchResponse, TeammateRequest } from '../types';
 
 // ==============================================================================
 // CONFIGURATION
@@ -230,8 +230,6 @@ export const getUserProfileById = async (userId: string | number): Promise<Parse
     if (!token) throw new Error("Authentication required.");
 
     try {
-        // We assume the backend exposes a specific endpoint for fetching other users by ID.
-        // If not, this needs to match the actual backend implementation (e.g., /api/users/{id})
         const response = await fetch(`${API_URL}/profile/${userId}`, {
             method: 'GET',
             headers: { 'Authorization': `Bearer ${token}` }
@@ -341,9 +339,9 @@ export const getTeammateMatches = async (projectId: string | number): Promise<ML
 
 /**
  * ==============================================================================
- * 4.2. ADD TEAMMATE TO PROJECT
+ * 4.2. SEND TEAMMATE REQUEST (Was Add Teammate)
  * ==============================================================================
- * Sends a POST request to store the selected teammate in the database.
+ * Sends a request to the user. User must accept before joining.
  * POST /api/projects/{id}/teammates
  */
 export const addTeammate = async (projectId: string | number, memberEmail: string): Promise<boolean> => {
@@ -362,13 +360,70 @@ export const addTeammate = async (projectId: string | number, memberEmail: strin
 
         if (!response.ok) {
             const err = await response.text();
-            throw new Error(err || `Failed to add teammate: ${response.status}`);
+            throw new Error(err || `Failed to send request: ${response.status}`);
         }
 
-        console.log(`[Project Service] Teammate ${memberEmail} added to project ${projectId}`);
+        console.log(`[Project Service] Request sent to ${memberEmail} for project ${projectId}`);
         return true;
     } catch (error) {
-        console.error("Add Teammate Failed:", error);
+        console.error("Add Teammate Request Failed:", error);
+        throw error;
+    }
+};
+
+/**
+ * ==============================================================================
+ * 4.3. GET TEAMMATE REQUESTS (INBOX)
+ * ==============================================================================
+ * Fetches pending requests for the logged in user.
+ * GET /api/projects/teammates/requests
+ */
+export const getTeammateRequests = async (): Promise<TeammateRequest[]> => {
+    const token = localStorage.getItem('token');
+    if (!token) throw new Error("Authentication required.");
+
+    try {
+        const response = await fetch(`${API_URL}/projects/teammates/requests`, {
+            method: 'GET',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        if (!response.ok) {
+            throw new Error(`Failed to fetch requests: ${response.status}`);
+        }
+
+        const data = await response.json();
+        // Return raw data, assuming it matches the structure or mapper isn't strictly needed if backend aligns
+        return data;
+    } catch (error) {
+        console.error("Get Teammate Requests Failed:", error);
+        return [];
+    }
+};
+
+/**
+ * ==============================================================================
+ * 4.4. ACCEPT TEAMMATE REQUEST
+ * ==============================================================================
+ * Accepts a specific request.
+ * POST /api/projects/teammates/requests/{requestId}/accept
+ */
+export const acceptTeammateRequest = async (requestId: number): Promise<boolean> => {
+    const token = localStorage.getItem('token');
+    if (!token) throw new Error("Authentication required.");
+
+    try {
+        const response = await fetch(`${API_URL}/projects/teammates/requests/${requestId}/accept`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        if (!response.ok) {
+            throw new Error(`Failed to accept request: ${response.status}`);
+        }
+        return true;
+    } catch (error) {
+        console.error("Accept Request Failed:", error);
         throw error;
     }
 };

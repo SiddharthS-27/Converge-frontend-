@@ -18,6 +18,7 @@ export enum DashboardTab {
   PROFILE = 'PROFILE',
   MY_PROJECTS = 'MY_PROJECTS', // Renamed from COLLAB
   EXPLORE = 'EXPLORE',         // New Global Feed
+  INBOX = 'INBOX',             // New Teammate Request Inbox
   UPLOAD = 'UPLOAD',
   POST = 'POST',
   HOF = 'HOF'
@@ -32,6 +33,7 @@ export interface MLProfile {
   name: string;
   year: string;
   availability: string;
+  email?: string;
 }
 
 export interface MLLayer1 {
@@ -122,4 +124,13 @@ export interface Opportunity {
   isPublic: boolean;
   githubUrl?: string;
   teammates?: Teammate[]; // List of current team members
+}
+
+// Represents an incoming teammate request
+export interface TeammateRequest {
+    id: number;
+    projectTitle: string;
+    requesterEmail: string;
+    status: 'PENDING' | 'ACCEPTED' | 'REJECTED';
+    createdAt: string;
 }

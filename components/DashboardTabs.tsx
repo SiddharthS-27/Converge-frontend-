@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { ParsedProfile, Opportunity, TeammateMatch, MLMatchResponse } from '../types';
+import { ParsedProfile, Opportunity, TeammateMatch, MLMatchResponse, TeammateRequest } from '../types';
 import { 
   Terminal, User, Layers, Search, 
   Code, FlaskConical, Globe, Github, 
   ExternalLink, Send, Sparkles, CheckCircle,
   FileText, Trophy, Loader2, AlertCircle, 
   FolderGit2, ArrowLeft, BarChart, Users,
-  Mail, Building2, BookOpen, GraduationCap, Download, Plus
+  Mail, Building2, BookOpen, GraduationCap, Download, Plus,
+  Inbox, Check, X
 } from 'lucide-react';
-import { getMyProjects, getExploreProjects, createProject, getTeammateMatches, getUserProfileById, addTeammate, getProjectDetails } from '../services/api.service';
+import { getMyProjects, getExploreProjects, createProject, getTeammateMatches, getUserProfileById, addTeammate, getProjectDetails, getTeammateRequests, acceptTeammateRequest } from '../services/api.service';
 
 /**
  * ============================================================================
@@ -550,16 +551,15 @@ export const MyProjectsTab: React.FC = () => {
           const profile = await getUserProfileById(candidateId);
           if (profile && profile.email) {
               await addTeammate(selectedProject.id, profile.email);
-              // Refresh details to show new teammate
-              const updated = await getProjectDetails(selectedProject.id);
-              setProjectDetails(updated);
-              alert(`Successfully added ${profile.fullName || profile.name || 'Member'} to the team.`);
+              // UPDATED: Do NOT refresh project details to expect new teammate.
+              // Just show invitation sent message.
+              alert(`Invitation sent to ${profile.fullName || profile.name || 'Member'}. They must accept before joining the team.`);
           } else {
               alert("Could not retrieve candidate email.");
           }
       } catch (e: any) {
           console.error(e);
-          alert("Failed to add teammate.");
+          alert("Failed to send invite.");
       }
   };
 
@@ -668,6 +668,96 @@ export const ExploreTab: React.FC = () => {
       emptyMessage="No global projects found."
       emptySubMessage="Check back later for updates from the network."
     />
+  );
+};
+
+/**
+ * ============================================================================
+ * TAB 2c: INBOX (TEAMMATE REQUESTS)
+ * ============================================================================
+ */
+export const TeammateRequestsTab: React.FC = () => {
+  const [requests, setRequests] = useState<TeammateRequest[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const fetchRequests = () => {
+    setLoading(true);
+    getTeammateRequests()
+      .then(data => setRequests(data))
+      .catch(err => console.error(err))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    fetchRequests();
+  }, []);
+
+  const handleAccept = async (requestId: number) => {
+    try {
+      await acceptTeammateRequest(requestId);
+      setRequests(prev => prev.filter(r => r.id !== requestId));
+      alert("Request accepted! Check 'My Projects' to see the project.");
+    } catch (e: any) {
+      alert("Failed to accept request.");
+    }
+  };
+
+  const handleReject = (requestId: number) => {
+    // UI Only dismissal as per requirement (no backend endpoint provided)
+    if (confirm("Reject this request? It will be removed from your view.")) {
+       setRequests(prev => prev.filter(r => r.id !== requestId));
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+       <div className="flex justify-between items-center">
+         <h2 className="text-xl font-display font-bold text-slate-900">Teammate Requests</h2>
+         <button onClick={fetchRequests} className="p-2 text-slate-400 hover:text-converge-blue transition-colors rounded-full hover:bg-slate-100">
+             <Layers className="w-4 h-4" />
+         </button>
+       </div>
+
+       {loading ? (
+         <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-converge-blue" /></div>
+       ) : requests.length === 0 ? (
+         <div className="text-center py-20 text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+             <Inbox className="w-12 h-12 mx-auto mb-3 opacity-20" />
+             <p className="mb-2 font-medium">No pending requests.</p>
+             <p className="text-xs">When projects invite you, they will appear here.</p>
+         </div>
+       ) : (
+         <div className="grid gap-4">
+           {requests.map(req => (
+             <div key={req.id} className="bg-white border border-gray-200 p-5 rounded-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4 hover:shadow-md transition-all">
+                <div>
+                   <div className="flex items-center gap-2 mb-1">
+                      <span className="bg-blue-50 text-blue-600 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider">Project Invite</span>
+                      <span className="text-xs text-slate-400 font-mono">{new Date(req.createdAt).toLocaleDateString()}</span>
+                   </div>
+                   <h3 className="text-lg font-bold text-slate-800">{req.projectTitle}</h3>
+                   <p className="text-sm text-slate-500">Invited by <span className="font-semibold text-slate-700">{req.requesterEmail}</span></p>
+                </div>
+                
+                <div className="flex items-center gap-2 w-full md:w-auto">
+                   <button 
+                     onClick={() => handleReject(req.id)}
+                     className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-2 bg-slate-50 text-slate-600 font-medium rounded-lg hover:bg-red-50 hover:text-red-600 transition-colors text-sm border border-slate-200 hover:border-red-200"
+                   >
+                     <X className="w-4 h-4" /> Reject
+                   </button>
+                   <button 
+                     onClick={() => handleAccept(req.id)}
+                     className="flex-1 md:flex-none flex items-center justify-center gap-2 px-6 py-2 bg-converge-emerald text-white font-bold rounded-lg hover:bg-emerald-600 transition-colors text-sm shadow-md shadow-emerald-500/20"
+                   >
+                     <Check className="w-4 h-4" /> Accept
+                   </button>
+                </div>
+             </div>
+           ))}
+         </div>
+       )}
+    </div>
   );
 };
 
@@ -788,13 +878,13 @@ export const PostOpportunityTab: React.FC = () => {
           const profile = await getUserProfileById(candidateId);
           if (profile && profile.email) {
              await addTeammate(createdProjectId, profile.email);
-             alert(`Successfully added ${profile.fullName} to the project.`);
+             alert(`Invitation sent to ${profile.fullName}. They must accept before joining.`);
           } else {
              alert("Could not retrieve candidate email to add.");
           }
       } catch (e) {
           console.error(e);
-          alert("Failed to add teammate.");
+          alert("Failed to send invite.");
       }
   }
 
