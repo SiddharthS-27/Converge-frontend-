@@ -261,16 +261,35 @@ const RatingView: React.FC<RatingViewProps> = ({ teammate, projectId, raterId, o
 
     const handleSubmit = async () => {
         // Robust ID check: try 'id', 'resumeId' (common mismatch in integration)
-        const rateeId = teammate.id || (teammate as any).resumeId || (teammate as any).resume_id;
+        // Also checks if ID is 0 (valid in some DBs, though unlikely for PK)
+        let rateeId = teammate.id;
+        
+        if (rateeId === undefined || rateeId === null) rateeId = (teammate as any).resumeId;
+        if (rateeId === undefined || rateeId === null) rateeId = (teammate as any).resume_id;
+        if (rateeId === undefined || rateeId === null) rateeId = (teammate as any).userId;
+        if (rateeId === undefined || rateeId === null) rateeId = (teammate as any).user_id;
 
         // Fallback for missing Rater ID from localStorage
         const finalRaterId = raterId || localStorage.getItem('userId');
 
-        if (!rateeId || !finalRaterId) {
+        console.log("RATING DEBUG:", {
+            teammateObj: teammate,
+            derivedRateeId: rateeId,
+            propRaterId: raterId,
+            localStorageRaterId: localStorage.getItem('userId'),
+            finalRaterId
+        });
+
+        // Strict Check: Ensure both IDs exist
+        if ((rateeId === undefined || rateeId === null) || !finalRaterId) {
              console.error("Missing IDs for Rating:", { rateeId, finalRaterId, teammate });
              let errMsg = "Error: Missing critical IDs.\n";
-             if (!rateeId) errMsg += "- Teammate ID not found in project data.\n";
-             if (!finalRaterId) errMsg += "- Your User ID not found. Please refresh page or logout/login.";
+             if (rateeId === undefined || rateeId === null) {
+                 errMsg += `- Teammate ID not found in object. See console for 'teammateObj'.\nRaw Data: ${JSON.stringify(teammate)}\n`;
+             }
+             if (!finalRaterId) {
+                 errMsg += "- Your User ID not found. Please refresh page or logout/login.";
+             }
              
              alert(errMsg);
              return;
@@ -729,13 +748,26 @@ export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading,
         ]).then(([details, matches]) => {
             setProjectDetails(details);
             setMatchData(matches);
+            
+            // --- AUTO-HEAL: USER ID RECOVERY ---
+            // If we don't have a Rater ID in localStorage/Profile, try to find it in the project team
+            // by matching the current logged-in email.
+            if (currentUser && currentUser.email && (!currentUser.id || !localStorage.getItem('userId'))) {
+                const meInProject = details.teammates?.find((t: any) => t.email === currentUser.email);
+                if (meInProject && meInProject.id) {
+                    console.log("[Auto-Heal] Recovered missing User ID from project data:", meInProject.id);
+                    localStorage.setItem('userId', meInProject.id.toString());
+                    currentUser.id = meInProject.id; // Update state object ref
+                }
+            }
+
         }).catch(err => {
             console.error("Failed to load project data", err);
         }).finally(() => {
             setDetailLoading(false);
         });
     }
-  }, [selectedProject]);
+  }, [selectedProject, currentUser]);
 
   const handleAddTeammate = async (candidateId: number) => {
       if (!selectedProject) return;

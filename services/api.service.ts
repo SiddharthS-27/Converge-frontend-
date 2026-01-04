@@ -67,11 +67,24 @@ const mapToFrontendOpportunity = (item: any): Opportunity => {
 
     // Process Teammates if available
     // Robustly map IDs to ensure we can rate them later
-    const teammates = (item.teammates || []).map((t: any) => ({
-        ...t,
-        // Check standard fields, snake_case, and nested user objects
-        id: t.id || t.resumeId || t.resume_id || t.userId || t.user_id || (t.user && t.user.id)
-    }));
+    const teammates = (item.teammates || []).map((t: any) => {
+        // Extract ID searching multiple common field names
+        // Note: Check for !== undefined because ID could be 0 (though rare for PK)
+        let extractedId = t.id;
+        if (extractedId === undefined) extractedId = t.resumeId;
+        if (extractedId === undefined) extractedId = t.resume_id;
+        if (extractedId === undefined) extractedId = t.userId;
+        if (extractedId === undefined) extractedId = t.user_id;
+        if (extractedId === undefined && t.user) extractedId = t.user.id;
+        if (extractedId === undefined) extractedId = t.pk;
+        if (extractedId === undefined) extractedId = t.uuid;
+        if (extractedId === undefined) extractedId = t.memberId;
+
+        return {
+            ...t,
+            id: extractedId
+        };
+    });
 
     return {
         id: item.id?.toString() || Math.random().toString(),
@@ -552,6 +565,7 @@ export const getProjectDetails = async (projectId: string | number): Promise<Opp
         if (!response.ok) throw new Error(`Failed to fetch project details: ${response.status}`);
 
         const data = await response.json();
+        console.log("[DEBUG] Raw Project Data:", data); // Add logging for debugging
         return mapToFrontendOpportunity(data);
     } catch (error) {
          console.error(`Get Project Details (${projectId}) Failed:`, error);
