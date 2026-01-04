@@ -58,6 +58,9 @@ const mapToFrontendOpportunity = (item: any): Opportunity => {
         }
     }
 
+    // Process Teammates if available
+    const teammates = item.teammates || [];
+
     return {
         id: item.id?.toString() || Math.random().toString(),
         title: item.title || "Untitled Project",
@@ -68,7 +71,8 @@ const mapToFrontendOpportunity = (item: any): Opportunity => {
         postedBy: postedByStr,
         date: dateStr,
         isPublic: (item.visibility === 'PUBLIC') || item.isPublic === true, 
-        githubUrl: item.githubRepo || item.githubUrl
+        githubUrl: item.githubRepo || item.githubUrl,
+        teammates: teammates
     };
 };
 
@@ -337,6 +341,40 @@ export const getTeammateMatches = async (projectId: string | number): Promise<ML
 
 /**
  * ==============================================================================
+ * 4.2. ADD TEAMMATE TO PROJECT
+ * ==============================================================================
+ * Sends a POST request to store the selected teammate in the database.
+ * POST /api/projects/{id}/teammates
+ */
+export const addTeammate = async (projectId: string | number, memberEmail: string): Promise<boolean> => {
+    const token = localStorage.getItem('token');
+    if (!token) throw new Error("Authentication required.");
+
+    try {
+        const response = await fetch(`${API_URL}/projects/${projectId}/teammates`, {
+            method: 'POST',
+            headers: { 
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ email: memberEmail }) // Sending simple body as requested
+        });
+
+        if (!response.ok) {
+            const err = await response.text();
+            throw new Error(err || `Failed to add teammate: ${response.status}`);
+        }
+
+        console.log(`[Project Service] Teammate ${memberEmail} added to project ${projectId}`);
+        return true;
+    } catch (error) {
+        console.error("Add Teammate Failed:", error);
+        throw error;
+    }
+};
+
+/**
+ * ==============================================================================
  * 5. GET MY PROJECTS (MY PROJECTS TAB)
  * ==============================================================================
  * Fetches projects created by the logged-in user.
@@ -360,6 +398,33 @@ export const getMyProjects = async (): Promise<Opportunity[]> => {
     } catch (error) {
         console.error("Get My Projects Failed:", error);
         return [];
+    }
+}
+
+/**
+ * ==============================================================================
+ * 5.1 GET PROJECT DETAILS (Single Project + Teammates)
+ * ==============================================================================
+ * Fetches detailed info for a single project, including the teammate list.
+ * GET /api/projects/{id}
+ */
+export const getProjectDetails = async (projectId: string | number): Promise<Opportunity> => {
+    const token = localStorage.getItem('token');
+    if (!token) throw new Error("Authentication required.");
+
+    try {
+        const response = await fetch(`${API_URL}/projects/${projectId}`, {
+            method: 'GET',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        if (!response.ok) throw new Error(`Failed to fetch project details: ${response.status}`);
+
+        const data = await response.json();
+        return mapToFrontendOpportunity(data);
+    } catch (error) {
+         console.error(`Get Project Details (${projectId}) Failed:`, error);
+         throw error;
     }
 }
 

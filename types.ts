@@ -101,6 +101,14 @@ export interface TeammateMatch {
   profilePicUrl?: string;
 }
 
+// Represents a teammate already added to a project
+export interface Teammate {
+  id?: number | string;
+  fullName: string;
+  email: string;
+  role?: string;
+}
+
 // Types for the "Collab" feed
 export interface Opportunity {
   id: string;
@@ -113,4 +121,5 @@ export interface Opportunity {
   date: string;
   isPublic: boolean;
   githubUrl?: string;
+  teammates?: Teammate[]; // List of current team members
 }

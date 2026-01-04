@@ -6,9 +6,9 @@ import {
   ExternalLink, Send, Sparkles, CheckCircle,
   FileText, Trophy, Loader2, AlertCircle, 
   FolderGit2, ArrowLeft, BarChart, Users,
-  Mail, Building2, BookOpen, GraduationCap, Download
+  Mail, Building2, BookOpen, GraduationCap, Download, Plus
 } from 'lucide-react';
-import { getMyProjects, getExploreProjects, createProject, getTeammateMatches, getUserProfileById } from '../services/api.service';
+import { getMyProjects, getExploreProjects, createProject, getTeammateMatches, getUserProfileById, addTeammate, getProjectDetails } from '../services/api.service';
 
 /**
  * ============================================================================
@@ -367,9 +367,10 @@ const TeammateDetailView: React.FC<TeammateDetailViewProps> = ({ userId, onBack 
 interface MatchResultsViewProps {
   matchData: MLMatchResponse;
   onSelectCandidate: (candidateId: number) => void;
+  onAddTeammate?: (candidateId: number) => void;
 }
 
-const MatchResultsView: React.FC<MatchResultsViewProps> = ({ matchData, onSelectCandidate }) => {
+const MatchResultsView: React.FC<MatchResultsViewProps> = ({ matchData, onSelectCandidate, onAddTeammate }) => {
     return (
         <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-6 pb-20">
             
@@ -469,8 +470,22 @@ const MatchResultsView: React.FC<MatchResultsViewProps> = ({ matchData, onSelect
                                 </div>
                             </div>
                             
-                            {/* DUMMY CONTACT BUTTON */}
-                            <div className="mt-4 flex justify-end pt-2 border-t border-gray-50">
+                            {/* ACTION BUTTONS */}
+                            <div className="mt-4 flex justify-end pt-2 border-t border-gray-50 gap-2">
+                                {/* Add Teammate Button */}
+                                {onAddTeammate && (
+                                    <button 
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            onAddTeammate(match.resume_id);
+                                        }}
+                                        className="flex items-center gap-2 px-4 py-2 bg-emerald-100 hover:bg-emerald-200 text-emerald-700 text-xs font-bold uppercase tracking-wider rounded-lg transition-colors border border-emerald-200"
+                                    >
+                                        <Plus className="w-3 h-3" /> Add Teammate
+                                    </button>
+                                )}
+                                
+                                {/* Contact Button */}
                                 <button 
                                     onClick={(e) => {
                                         e.stopPropagation(); // Prevent opening detail view
@@ -496,23 +511,53 @@ const MatchResultsView: React.FC<MatchResultsViewProps> = ({ matchData, onSelect
  */
 export const MyProjectsTab: React.FC = () => {
   const [selectedProject, setSelectedProject] = useState<Opportunity | null>(null);
+  const [projectDetails, setProjectDetails] = useState<Opportunity | null>(null);
   const [matchData, setMatchData] = useState<MLMatchResponse | null>(null);
-  const [loadingMatch, setLoadingMatch] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [selectedTeammateId, setSelectedTeammateId] = useState<string | number | null>(null);
 
-  // When a project is selected, fetch matches
+  // When a project is selected, fetch details AND matches
   useEffect(() => {
     if (selectedProject) {
-        setLoadingMatch(true);
+        setLoading(true);
         setMatchData(null);
+        setProjectDetails(null);
         setSelectedTeammateId(null);
-        // Call Django ML Backend
-        getTeammateMatches(selectedProject.id)
-            .then(data => setMatchData(data))
-            .catch(err => console.error("Failed to load matches for project view", err))
-            .finally(() => setLoadingMatch(false));
+        
+        // Execute both fetches in parallel
+        Promise.all([
+            getProjectDetails(selectedProject.id),
+            getTeammateMatches(selectedProject.id)
+        ]).then(([details, matches]) => {
+            setProjectDetails(details);
+            setMatchData(matches);
+        }).catch(err => {
+            console.error("Failed to load project data", err);
+        }).finally(() => {
+            setLoading(false);
+        });
     }
   }, [selectedProject]);
+
+  const handleAddTeammate = async (candidateId: number) => {
+      if (!selectedProject) return;
+      // 1. Fetch user email via ID
+      try {
+          const profile = await getUserProfileById(candidateId);
+          if (profile && profile.email) {
+              await addTeammate(selectedProject.id, profile.email);
+              // Refresh details to show new teammate
+              const updated = await getProjectDetails(selectedProject.id);
+              setProjectDetails(updated);
+              alert(`Successfully added ${profile.fullName || 'Member'} to the team.`);
+          } else {
+              alert("Could not retrieve candidate email.");
+          }
+      } catch (e: any) {
+          console.error(e);
+          alert("Failed to add teammate.");
+      }
+  };
 
   // View 3: Teammate Detail (Drill Down)
   if (selectedTeammateId) {
@@ -538,18 +583,48 @@ export const MyProjectsTab: React.FC = () => {
             <div className="flex items-center justify-between">
                 <h2 className="text-2xl font-display font-bold text-slate-900">Project Insights</h2>
             </div>
+            
+            {/* CURRENT TEAM SECTION */}
+            <div className="bg-slate-50 rounded-xl border border-slate-200 p-6">
+                <h3 className="text-sm font-bold text-slate-500 uppercase tracking-wider mb-4 flex items-center gap-2">
+                    <Users className="w-4 h-4" /> Current Team
+                </h3>
+                {loading ? (
+                    <div className="text-sm text-slate-400">Loading team...</div>
+                ) : projectDetails && projectDetails.teammates && projectDetails.teammates.length > 0 ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                        {projectDetails.teammates.map((member, idx) => (
+                            <div key={idx} className="bg-white p-3 rounded-lg border border-gray-200 flex items-center gap-3">
+                                <div className="w-8 h-8 rounded-full bg-converge-blue text-white flex items-center justify-center text-xs font-bold">
+                                    {member.fullName ? member.fullName.substring(0,1) : "U"}
+                                </div>
+                                <div className="min-w-0 overflow-hidden">
+                                    <p className="text-sm font-bold text-slate-800 truncate">{member.fullName}</p>
+                                    <p className="text-xs text-slate-500 truncate">{member.email}</p>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                ) : (
+                    <div className="text-sm text-slate-400 italic">No teammates added yet. Select candidates below.</div>
+                )}
+            </div>
 
-            {loadingMatch ? (
+            {loading ? (
                 <div className="flex flex-col items-center justify-center py-20 bg-slate-50 rounded-xl border border-dashed border-slate-200">
                     <Loader2 className="w-8 h-8 animate-spin text-converge-violet mb-4" />
                     <p className="text-slate-500 font-medium">Querying ML Model...</p>
                     <p className="text-xs text-slate-400">Fetching embeddings and calculating capability scores</p>
                 </div>
             ) : matchData ? (
-                <MatchResultsView 
-                   matchData={matchData} 
-                   onSelectCandidate={(id) => setSelectedTeammateId(id)}
-                />
+                <>
+                    <h3 className="text-lg font-bold text-slate-800 mt-4">Recommended Candidates</h3>
+                    <MatchResultsView 
+                       matchData={matchData} 
+                       onSelectCandidate={(id) => setSelectedTeammateId(id)}
+                       onAddTeammate={handleAddTeammate}
+                    />
+                </>
             ) : (
                 <div className="p-8 text-center text-red-500 bg-red-50 rounded-xl">
                     <AlertCircle className="w-8 h-8 mx-auto mb-2" />
@@ -698,6 +773,23 @@ export const PostOpportunityTab: React.FC = () => {
       setStep('TEAMMATE_DETAIL');
   };
 
+  const handleAddTeammate = async (candidateId: number) => {
+      if (!createdProjectId) return;
+      try {
+          // Fetch profile to get email
+          const profile = await getUserProfileById(candidateId);
+          if (profile && profile.email) {
+             await addTeammate(createdProjectId, profile.email);
+             alert(`Successfully added ${profile.fullName} to the project.`);
+          } else {
+             alert("Could not retrieve candidate email to add.");
+          }
+      } catch (e) {
+          console.error(e);
+          alert("Failed to add teammate.");
+      }
+  }
+
   const resetForm = () => {
       setStep('FORM');
       setFormData({
@@ -801,6 +893,7 @@ export const PostOpportunityTab: React.FC = () => {
              <MatchResultsView 
                  matchData={mlResults} 
                  onSelectCandidate={handleSelectTeammate}
+                 onAddTeammate={handleAddTeammate}
              />
           </div>
       );
