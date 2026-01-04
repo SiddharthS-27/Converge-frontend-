@@ -604,6 +604,14 @@ const MatchResultsView: React.FC<MatchResultsViewProps> = ({ matchData, onSelect
                                     <div className="text-2xl font-bold text-converge-blue">{(match.final_score * 100).toFixed(1)}%</div>
                                     <div className="text-[10px] text-slate-400 uppercase tracking-wide font-bold">Match Score</div>
                                 </div>
+                                
+                                {/* NEW: Rating Display */}
+                                {match.rating !== undefined && match.rating > 0 && (
+                                    <div className="flex items-center justify-center gap-1 bg-amber-50 px-2 py-1 rounded-full border border-amber-100 mt-1 shadow-sm">
+                                        <Star className="w-3 h-3 text-amber-500 fill-amber-500" />
+                                        <span className="text-xs font-bold text-amber-700">{match.rating.toFixed(1)}</span>
+                                    </div>
+                                )}
                             </div>
                             
                             {/* Right: Details */}
