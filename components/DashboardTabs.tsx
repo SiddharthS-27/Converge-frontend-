@@ -7,7 +7,7 @@ import {
   FileText, Trophy, Loader2, AlertCircle, 
   FolderGit2, ArrowLeft, BarChart, Users,
   Mail, Building2, BookOpen, GraduationCap, Download, Plus,
-  Inbox, Check, X
+  Inbox, Check, X, Clock
 } from 'lucide-react';
 import { getMyProjects, getExploreProjects, createProject, getTeammateMatches, getUserProfileById, addTeammate, getProjectDetails, getTeammateRequests, acceptTeammateRequest } from '../services/api.service';
 
@@ -373,9 +373,10 @@ interface MatchResultsViewProps {
   matchData: MLMatchResponse;
   onSelectCandidate: (candidateId: number) => void;
   onAddTeammate?: (candidateId: number) => void;
+  sentRequests?: Set<number>; // New prop to track sent requests
 }
 
-const MatchResultsView: React.FC<MatchResultsViewProps> = ({ matchData, onSelectCandidate, onAddTeammate }) => {
+const MatchResultsView: React.FC<MatchResultsViewProps> = ({ matchData, onSelectCandidate, onAddTeammate, sentRequests }) => {
     return (
         <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-6 pb-20">
             
@@ -405,105 +406,125 @@ const MatchResultsView: React.FC<MatchResultsViewProps> = ({ matchData, onSelect
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-                {matchData.matches.map((match, idx) => (
-                    <div 
-                        key={match.resume_id} 
-                        onClick={() => onSelectCandidate(match.resume_id)}
-                        className="bg-white border border-gray-100 p-6 rounded-xl shadow-sm hover:shadow-md hover:border-converge-blue/50 cursor-pointer transition-all flex flex-col md:flex-row gap-6 items-start relative overflow-hidden group"
-                    >
-                        {idx === 0 && <div className="absolute top-0 right-0 bg-amber-400 text-amber-900 text-[10px] font-bold px-3 py-1 rounded-bl-lg z-10">TOP MATCH</div>}
-                        
-                        {/* Left: Avatar & Score */}
-                        <div className="flex md:flex-col items-center gap-4 md:w-32 shrink-0">
-                            <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 font-bold text-xl border-4 border-slate-50 shadow-inner group-hover:scale-105 transition-transform">
-                                {match.profile.name.substring(0,1)}
-                            </div>
-                            <div className="text-center">
-                                <div className="text-2xl font-bold text-converge-blue">{(match.final_score * 100).toFixed(1)}%</div>
-                                <div className="text-[10px] text-slate-400 uppercase tracking-wide font-bold">Match Score</div>
-                            </div>
-                        </div>
-                        
-                        {/* Right: Details */}
-                        <div className="flex-1 w-full">
-                            <div className="flex justify-between items-start mb-2">
-                                <div>
-                                    <h3 className="font-bold text-slate-900 text-lg group-hover:text-converge-blue transition-colors">{match.profile.name}</h3>
-                                    <div className="flex items-center gap-2 text-sm text-slate-500">
-                                        <span className="bg-slate-100 px-2 py-0.5 rounded text-xs font-mono">Year {match.profile.year}</span>
-                                        {match.profile.availability && (
-                                            <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${
-                                                match.profile.availability.toLowerCase() === 'high' ? 'bg-emerald-100 text-emerald-700' :
-                                                match.profile.availability.toLowerCase() === 'medium' ? 'bg-amber-100 text-amber-700' :
-                                                'bg-slate-100 text-slate-500'
-                                            }`}>
-                                                {match.profile.availability} Availability
-                                            </span>
-                                        )}
-                                    </div>
-                                </div>
-                                <button className="p-2 rounded-full bg-slate-50 hover:bg-slate-100 text-slate-400 hover:text-converge-blue transition-colors">
-                                    <ExternalLink className="w-4 h-4" />
-                                </button>
-                            </div>
+                {matchData.matches.map((match, idx) => {
+                    // Check if request already sent
+                    const isRequestSent = sentRequests?.has(match.resume_id);
 
-                            {/* Scoring Breakdown */}
-                            <div className="grid grid-cols-2 gap-4 mt-4 p-4 bg-slate-50 rounded-lg border border-slate-100">
-                                <div>
-                                    <div className="text-[10px] text-slate-400 uppercase font-bold mb-1">Capability (Layer 1)</div>
-                                    <div className="flex items-end gap-2">
-                                        <div className="text-sm font-bold text-slate-700">{(match.layer1_capability.capability_score * 100).toFixed(0)}/100</div>
-                                        <div className="h-1.5 flex-1 bg-gray-200 rounded-full mb-1.5 overflow-hidden">
-                                            <div className="h-full bg-converge-blue" style={{width: `${match.layer1_capability.capability_score * 100}%`}}></div>
-                                        </div>
-                                    </div>
-                                    <div className="text-[10px] text-slate-400 mt-1">
-                                        Skills: {(match.layer1_capability.s_skills * 100).toFixed(0)}% • Semantic: {(match.layer1_capability.s_semantic * 100).toFixed(0)}%
-                                    </div>
+                    return (
+                        <div 
+                            key={match.resume_id} 
+                            onClick={() => onSelectCandidate(match.resume_id)}
+                            className="bg-white border border-gray-100 p-6 rounded-xl shadow-sm hover:shadow-md hover:border-converge-blue/50 cursor-pointer transition-all flex flex-col md:flex-row gap-6 items-start relative overflow-hidden group"
+                        >
+                            {idx === 0 && <div className="absolute top-0 right-0 bg-amber-400 text-amber-900 text-[10px] font-bold px-3 py-1 rounded-bl-lg z-10">TOP MATCH</div>}
+                            
+                            {/* Left: Avatar & Score */}
+                            <div className="flex md:flex-col items-center gap-4 md:w-32 shrink-0">
+                                <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 font-bold text-xl border-4 border-slate-50 shadow-inner group-hover:scale-105 transition-transform">
+                                    {match.profile.name.substring(0,1)}
                                 </div>
-                                <div>
-                                    <div className="text-[10px] text-slate-400 uppercase font-bold mb-1">Trust (Layer 2)</div>
-                                    <div className="flex items-end gap-2">
-                                        <div className="text-sm font-bold text-slate-700">{(match.layer2_trust.trust_score * 100).toFixed(0)}/100</div>
-                                        <div className="h-1.5 flex-1 bg-gray-200 rounded-full mb-1.5 overflow-hidden">
-                                            <div className="h-full bg-converge-violet" style={{width: `${match.layer2_trust.trust_score * 100}%`}}></div>
-                                        </div>
-                                    </div>
-                                    <div className="text-[10px] text-slate-400 mt-1">
-                                        Reliability: {(match.layer2_trust.s_reliability * 100).toFixed(0)}%
-                                    </div>
+                                <div className="text-center">
+                                    <div className="text-2xl font-bold text-converge-blue">{(match.final_score * 100).toFixed(1)}%</div>
+                                    <div className="text-[10px] text-slate-400 uppercase tracking-wide font-bold">Match Score</div>
                                 </div>
                             </div>
                             
-                            {/* ACTION BUTTONS */}
-                            <div className="mt-4 flex justify-end pt-2 border-t border-gray-50 gap-2">
-                                {/* Add Teammate Button */}
-                                {onAddTeammate && (
+                            {/* Right: Details */}
+                            <div className="flex-1 w-full">
+                                <div className="flex justify-between items-start mb-2">
+                                    <div>
+                                        <h3 className="font-bold text-slate-900 text-lg group-hover:text-converge-blue transition-colors">{match.profile.name}</h3>
+                                        <div className="flex items-center gap-2 text-sm text-slate-500">
+                                            <span className="bg-slate-100 px-2 py-0.5 rounded text-xs font-mono">Year {match.profile.year}</span>
+                                            {match.profile.availability && (
+                                                <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${
+                                                    match.profile.availability.toLowerCase() === 'high' ? 'bg-emerald-100 text-emerald-700' :
+                                                    match.profile.availability.toLowerCase() === 'medium' ? 'bg-amber-100 text-amber-700' :
+                                                    'bg-slate-100 text-slate-500'
+                                                }`}>
+                                                    {match.profile.availability} Availability
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                    <button className="p-2 rounded-full bg-slate-50 hover:bg-slate-100 text-slate-400 hover:text-converge-blue transition-colors">
+                                        <ExternalLink className="w-4 h-4" />
+                                    </button>
+                                </div>
+
+                                {/* Scoring Breakdown */}
+                                <div className="grid grid-cols-2 gap-4 mt-4 p-4 bg-slate-50 rounded-lg border border-slate-100">
+                                    <div>
+                                        <div className="text-[10px] text-slate-400 uppercase font-bold mb-1">Capability (Layer 1)</div>
+                                        <div className="flex items-end gap-2">
+                                            <div className="text-sm font-bold text-slate-700">{(match.layer1_capability.capability_score * 100).toFixed(0)}/100</div>
+                                            <div className="h-1.5 flex-1 bg-gray-200 rounded-full mb-1.5 overflow-hidden">
+                                                <div className="h-full bg-converge-blue" style={{width: `${match.layer1_capability.capability_score * 100}%`}}></div>
+                                            </div>
+                                        </div>
+                                        <div className="text-[10px] text-slate-400 mt-1">
+                                            Skills: {(match.layer1_capability.s_skills * 100).toFixed(0)}% • Semantic: {(match.layer1_capability.s_semantic * 100).toFixed(0)}%
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div className="text-[10px] text-slate-400 uppercase font-bold mb-1">Trust (Layer 2)</div>
+                                        <div className="flex items-end gap-2">
+                                            <div className="text-sm font-bold text-slate-700">{(match.layer2_trust.trust_score * 100).toFixed(0)}/100</div>
+                                            <div className="h-1.5 flex-1 bg-gray-200 rounded-full mb-1.5 overflow-hidden">
+                                                <div className="h-full bg-converge-violet" style={{width: `${match.layer2_trust.trust_score * 100}%`}}></div>
+                                            </div>
+                                        </div>
+                                        <div className="text-[10px] text-slate-400 mt-1">
+                                            Reliability: {(match.layer2_trust.s_reliability * 100).toFixed(0)}%
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                {/* ACTION BUTTONS */}
+                                <div className="mt-4 flex justify-end pt-2 border-t border-gray-50 gap-2">
+                                    {/* Add Teammate Button */}
+                                    {onAddTeammate && (
+                                        <button 
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                if (!isRequestSent) {
+                                                    onAddTeammate(match.resume_id);
+                                                }
+                                            }}
+                                            disabled={isRequestSent}
+                                            className={`flex items-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-colors border ${
+                                                isRequestSent 
+                                                ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
+                                                : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-700 border-emerald-200'
+                                            }`}
+                                        >
+                                            {isRequestSent ? (
+                                                <>
+                                                    <Clock className="w-3 h-3" /> Request Sent
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Plus className="w-3 h-3" /> Add Teammate
+                                                </>
+                                            )}
+                                        </button>
+                                    )}
+                                    
+                                    {/* Contact Button */}
                                     <button 
                                         onClick={(e) => {
-                                            e.stopPropagation();
-                                            onAddTeammate(match.resume_id);
+                                            e.stopPropagation(); // Prevent opening detail view
+                                            alert("Contact feature is coming soon!");
                                         }}
-                                        className="flex items-center gap-2 px-4 py-2 bg-emerald-100 hover:bg-emerald-200 text-emerald-700 text-xs font-bold uppercase tracking-wider rounded-lg transition-colors border border-emerald-200"
+                                        className="flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold uppercase tracking-wider rounded-lg transition-colors border border-slate-200"
                                     >
-                                        <Plus className="w-3 h-3" /> Add Teammate
+                                        <Mail className="w-3 h-3" /> Contact Me
                                     </button>
-                                )}
-                                
-                                {/* Contact Button */}
-                                <button 
-                                    onClick={(e) => {
-                                        e.stopPropagation(); // Prevent opening detail view
-                                        alert("Contact feature is coming soon!");
-                                    }}
-                                    className="flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold uppercase tracking-wider rounded-lg transition-colors border border-slate-200"
-                                >
-                                    <Mail className="w-3 h-3" /> Contact Me
-                                </button>
+                                </div>
                             </div>
                         </div>
-                    </div>
-                ))}
+                    );
+                })}
             </div>
         </div>
     );
@@ -520,6 +541,9 @@ export const MyProjectsTab: React.FC = () => {
   const [matchData, setMatchData] = useState<MLMatchResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [selectedTeammateId, setSelectedTeammateId] = useState<string | number | null>(null);
+  
+  // State to track requests sent in the current session
+  const [sentRequests, setSentRequests] = useState<Set<number>>(new Set());
 
   // When a project is selected, fetch details AND matches
   useEffect(() => {
@@ -528,6 +552,8 @@ export const MyProjectsTab: React.FC = () => {
         setMatchData(null);
         setProjectDetails(null);
         setSelectedTeammateId(null);
+        // Clear sent requests state when switching projects to avoid stale state
+        setSentRequests(new Set());
         
         // Execute both fetches in parallel
         Promise.all([
@@ -551,8 +577,8 @@ export const MyProjectsTab: React.FC = () => {
           const profile = await getUserProfileById(candidateId);
           if (profile && profile.email) {
               await addTeammate(selectedProject.id, profile.email);
-              // UPDATED: Do NOT refresh project details to expect new teammate.
-              // Just show invitation sent message.
+              // Update local state to mark this ID as requested
+              setSentRequests(prev => new Set(prev).add(candidateId));
               alert(`Invitation sent to ${profile.fullName || profile.name || 'Member'}. They must accept before joining the team.`);
           } else {
               alert("Could not retrieve candidate email.");
@@ -631,6 +657,7 @@ export const MyProjectsTab: React.FC = () => {
                        matchData={matchData} 
                        onSelectCandidate={(id) => setSelectedTeammateId(id)}
                        onAddTeammate={handleAddTeammate}
+                       sentRequests={sentRequests}
                     />
                 </>
             ) : (
@@ -695,6 +722,7 @@ export const TeammateRequestsTab: React.FC = () => {
   const handleAccept = async (requestId: number) => {
     try {
       await acceptTeammateRequest(requestId);
+      // Immediately remove from UI upon success
       setRequests(prev => prev.filter(r => r.requestId !== requestId));
       alert("Request accepted! Check 'My Projects' to see the project.");
     } catch (e: any) {
@@ -803,6 +831,9 @@ export const PostOpportunityTab: React.FC = () => {
   const [createdProjectId, setCreatedProjectId] = useState<string | number | null>(null);
   const [mlResults, setMlResults] = useState<MLMatchResponse | null>(null);
   const [selectedTeammateId, setSelectedTeammateId] = useState<string | number | null>(null);
+  
+  // State to track requests sent in the current session
+  const [sentRequests, setSentRequests] = useState<Set<number>>(new Set());
 
   useEffect(() => {
       // reset
@@ -820,6 +851,7 @@ export const PostOpportunityTab: React.FC = () => {
       setMlResults(null);
       setCreatedProjectId(null);
       setSelectedTeammateId(null);
+      setSentRequests(new Set());
   }, []);
 
   /**
@@ -878,6 +910,8 @@ export const PostOpportunityTab: React.FC = () => {
           const profile = await getUserProfileById(candidateId);
           if (profile && profile.email) {
              await addTeammate(createdProjectId, profile.email);
+             // Update local state
+             setSentRequests(prev => new Set(prev).add(candidateId));
              alert(`Invitation sent to ${profile.fullName}. They must accept before joining.`);
           } else {
              alert("Could not retrieve candidate email to add.");
@@ -903,6 +937,7 @@ export const PostOpportunityTab: React.FC = () => {
       setMlResults(null);
       setCreatedProjectId(null);
       setSelectedTeammateId(null);
+      setSentRequests(new Set());
   };
 
   if (step === 'CREATING') {
@@ -992,6 +1027,7 @@ export const PostOpportunityTab: React.FC = () => {
                  matchData={mlResults} 
                  onSelectCandidate={handleSelectTeammate}
                  onAddTeammate={handleAddTeammate}
+                 sentRequests={sentRequests}
              />
           </div>
       );
