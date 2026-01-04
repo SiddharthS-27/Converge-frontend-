@@ -1,4 +1,5 @@
 
+
 import { ParsedProfile, TeammateMatch, Opportunity, MLMatchResponse, TeammateRequest, RatingSubmission } from '../types';
 
 // ==============================================================================
@@ -521,6 +522,34 @@ export const submitTeammateRating = async (rating: RatingSubmission): Promise<bo
         throw error;
     }
 };
+
+/**
+ * ==============================================================================
+ * 4.6. COMPLETE PROJECT
+ * ==============================================================================
+ * Marks project as completed and deletes it.
+ * POST /api/projects/{id}/complete
+ */
+export const completeProject = async (projectId: string | number): Promise<boolean> => {
+    const token = localStorage.getItem('token');
+    if (!token) throw new Error("Authentication required.");
+
+    try {
+        const response = await fetch(`${API_URL}/projects/${projectId}/complete`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        if (!response.ok) {
+            const err = await response.text();
+            throw new Error(err || `Failed to complete project: ${response.status}`);
+        }
+        return true;
+    } catch (error) {
+        console.error("Complete Project Failed:", error);
+        throw error;
+    }
+}
 
 /**
  * ==============================================================================

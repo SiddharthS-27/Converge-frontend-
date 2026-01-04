@@ -7,9 +7,9 @@ import {
   FileText, Trophy, Loader2, AlertCircle, 
   FolderGit2, ArrowLeft, BarChart, Users,
   Mail, Building2, BookOpen, GraduationCap, Download, Plus,
-  Inbox, Check, X, Clock, AlertTriangle, Star
+  Inbox, Check, X, Clock, AlertTriangle, Star, Trash2
 } from 'lucide-react';
-import { getMyProjects, getExploreProjects, createProject, getTeammateMatches, getUserProfileById, addTeammate, getProjectDetails, getTeammateRequests, acceptTeammateRequest, submitTeammateRating } from '../services/api.service';
+import { getMyProjects, getExploreProjects, createProject, getTeammateMatches, getUserProfileById, addTeammate, getProjectDetails, getTeammateRequests, acceptTeammateRequest, submitTeammateRating, completeProject } from '../services/api.service';
 
 /**
  * ============================================================================
@@ -734,6 +734,7 @@ export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading,
   const [matchData, setMatchData] = useState<MLMatchResponse | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [selectedTeammateId, setSelectedTeammateId] = useState<string | number | null>(null);
+  const [isCompleting, setIsCompleting] = useState(false);
   
   // State for Mark Completed Flow
   const [confirmingCompletion, setConfirmingCompletion] = useState<string | null>(null); // project id
@@ -826,7 +827,31 @@ export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading,
       setShowRatingList(false);
       setRatingProject(null);
       setRatingTeammate(null);
+      setIsCompleting(false);
   }
+
+  const handleFinalizeProject = async () => {
+    if (!ratingProject) return;
+    
+    if (!confirm("Are you sure you want to finish this project? It will be removed from your dashboard.")) {
+        return;
+    }
+
+    setIsCompleting(true);
+    try {
+        await completeProject(ratingProject.id);
+        alert("Project completed and removed successfully.");
+        // Close modal
+        handleCloseRating();
+        // Refresh project list in dashboard
+        if (onRefresh) onRefresh();
+    } catch (e) {
+        console.error(e);
+        alert("Failed to complete project. Please try again.");
+    } finally {
+        setIsCompleting(false);
+    }
+  };
 
   // Explicit handlers for navigation to reset rating state
   const handleBackToFeed = () => {
@@ -945,7 +970,7 @@ export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading,
                         <span className="font-medium text-slate-700">Loading Team Data...</span>
                     </div>
                 ) : (
-                    <div className="bg-white rounded-xl max-w-2xl w-full p-6 animate-in fade-in zoom-in-95 shadow-2xl">
+                    <div className="bg-white rounded-xl max-w-2xl w-full p-6 animate-in fade-in zoom-in-95 shadow-2xl relative">
                         <div className="flex justify-between items-start mb-6">
                             <div>
                                 <h2 className="text-xl font-bold text-slate-900">Project Completed!</h2>
@@ -959,10 +984,9 @@ export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading,
                         {(!projectDetails.teammates || projectDetails.teammates.filter(t => t.email !== currentUser?.email).length === 0) ? (
                             <div className="text-center py-10 text-slate-400">
                                 <p>No other teammates found to rate.</p>
-                                <button onClick={handleCloseRating} className="mt-4 text-converge-blue underline text-sm">Close</button>
                             </div>
                         ) : (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
                                 {projectDetails.teammates
                                     .filter(t => t.email !== currentUser?.email)
                                     .map((t, idx) => (
@@ -983,6 +1007,23 @@ export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading,
                                 ))}
                             </div>
                         )}
+
+                        <div className="pt-4 border-t border-gray-100 flex justify-end gap-3">
+                             <button 
+                                onClick={handleCloseRating} 
+                                className="px-4 py-2 text-slate-500 hover:text-slate-700 font-medium text-sm"
+                             >
+                                Cancel
+                             </button>
+                             <button 
+                                onClick={handleFinalizeProject}
+                                disabled={isCompleting}
+                                className="px-5 py-2 bg-slate-900 text-white rounded-lg hover:bg-slate-800 font-bold text-sm shadow-md transition-all flex items-center gap-2"
+                             >
+                                {isCompleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+                                Finish & Remove Project
+                             </button>
+                        </div>
                     </div>
                 )}
             </div>
