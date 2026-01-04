@@ -268,7 +268,11 @@ const RatingView: React.FC<RatingViewProps> = ({ teammate, projectId, raterId, o
 
         if (!rateeId || !finalRaterId) {
              console.error("Missing IDs for Rating:", { rateeId, finalRaterId, teammate });
-             alert("Error: Missing ID for teammate or rater. Cannot submit rating.");
+             let errMsg = "Error: Missing critical IDs.\n";
+             if (!rateeId) errMsg += "- Teammate ID not found in project data.\n";
+             if (!finalRaterId) errMsg += "- Your User ID not found. Please refresh page or logout/login.";
+             
+             alert(errMsg);
              return;
         }
 

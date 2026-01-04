@@ -69,8 +69,8 @@ const mapToFrontendOpportunity = (item: any): Opportunity => {
     // Robustly map IDs to ensure we can rate them later
     const teammates = (item.teammates || []).map((t: any) => ({
         ...t,
-        // Ensure we capture the ID, checking common backend variations
-        id: t.id || t.resumeId || t.resume_id || t.userId
+        // Check standard fields, snake_case, and nested user objects
+        id: t.id || t.resumeId || t.resume_id || t.userId || t.user_id || (t.user && t.user.id)
     }));
 
     return {
@@ -236,13 +236,22 @@ export const getProfile = async (): Promise<ParsedProfile> => {
 
     const data = await response.json();
 
-    // INJECT ID FROM LOCALSTORAGE IF MISSING
-    // This fixes the "Missing Rater ID" issue if the profile endpoint only returns graph data
-    if (!data.id && !data.userId) {
-        const storedId = localStorage.getItem('userId');
-        if (storedId) {
-            data.id = storedId;
+    // --- ID NORMALIZATION & SELF-HEALING ---
+    // Check all possible fields where an ID might be hiding
+    const foundId = data.id || data.userId || data.user_id || data.resume_id || data.resumeId;
+
+    if (foundId) {
+        // 1. Ensure the object returned to frontend has a standard 'id' property
+        data.id = foundId;
+
+        // 2. Heal LocalStorage: If missing, save it now.
+        // This handles cases where user logged in BEFORE we added the localStorage logic.
+        if (!localStorage.getItem('userId')) {
+            console.log(`[API] Recovered missing User ID (${foundId}) and saved to storage.`);
+            localStorage.setItem('userId', foundId.toString());
         }
+    } else {
+        console.warn("[API] Warning: Profile fetched but no ID field found in response.", data);
     }
 
     return data;
