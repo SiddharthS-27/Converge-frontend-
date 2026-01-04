@@ -223,7 +223,7 @@ const TeammateDetailView: React.FC<TeammateDetailViewProps> = ({ userId, onBack 
 
     useEffect(() => {
         setLoading(true);
-        // Fetch detailed profile using ID from the Match response
+        // Fetch detailed profile using ID
         getUserProfileById(userId)
             .then(data => setProfile(data))
             .catch(err => {
@@ -252,7 +252,7 @@ const TeammateDetailView: React.FC<TeammateDetailViewProps> = ({ userId, onBack 
         );
     }
 
-    // PDF Helper
+    // PDF/Resume Helper
     const getPdfSrc = () => {
         if (profile.resumePdf) {
             if (profile.resumePdf.startsWith('data:application/pdf')) {
@@ -262,6 +262,10 @@ const TeammateDetailView: React.FC<TeammateDetailViewProps> = ({ userId, onBack 
         }
         return null;
     };
+
+    // Data normalizers based on backend response keys
+    const displayName = profile.fullName || profile.name || "Unknown Candidate";
+    const displayResume = profile.resumeText || profile.Resume;
 
     return (
         <div className="animate-in fade-in slide-in-from-right-4 duration-500 h-[calc(100vh-140px)] flex flex-col">
@@ -277,10 +281,10 @@ const TeammateDetailView: React.FC<TeammateDetailViewProps> = ({ userId, onBack 
                 <div className="lg:col-span-1 bg-white border border-gray-200 rounded-xl overflow-y-auto custom-scrollbar p-6">
                     <div className="flex items-center gap-4 mb-6">
                         <div className="w-16 h-16 rounded-full bg-slate-900 text-white flex items-center justify-center text-xl font-bold">
-                            {profile.fullName ? profile.fullName.substring(0,1) : <User />}
+                            {displayName.substring(0,1)}
                         </div>
                         <div>
-                            <h2 className="text-xl font-bold text-slate-900">{profile.fullName || "Unknown Candidate"}</h2>
+                            <h2 className="text-xl font-bold text-slate-900">{displayName}</h2>
                             <p className="text-sm text-slate-500">{profile.institution || "Institution N/A"}</p>
                         </div>
                     </div>
@@ -340,9 +344,9 @@ const TeammateDetailView: React.FC<TeammateDetailViewProps> = ({ userId, onBack 
                                 className="w-full h-full border-none"
                                 title="Resume PDF"
                             />
-                        ) : profile.resumeText ? (
+                        ) : displayResume ? (
                             <div className="p-8 text-slate-300 font-mono text-sm whitespace-pre-wrap">
-                                {profile.resumeText}
+                                {typeof displayResume === 'object' ? JSON.stringify(displayResume, null, 2) : displayResume}
                             </div>
                         ) : (
                             <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-500">
@@ -549,7 +553,7 @@ export const MyProjectsTab: React.FC = () => {
               // Refresh details to show new teammate
               const updated = await getProjectDetails(selectedProject.id);
               setProjectDetails(updated);
-              alert(`Successfully added ${profile.fullName || 'Member'} to the team.`);
+              alert(`Successfully added ${profile.fullName || profile.name || 'Member'} to the team.`);
           } else {
               alert("Could not retrieve candidate email.");
           }
@@ -594,7 +598,11 @@ export const MyProjectsTab: React.FC = () => {
                 ) : projectDetails && projectDetails.teammates && projectDetails.teammates.length > 0 ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                         {projectDetails.teammates.map((member, idx) => (
-                            <div key={idx} className="bg-white p-3 rounded-lg border border-gray-200 flex items-center gap-3">
+                            <div 
+                                key={idx} 
+                                onClick={() => member.id && setSelectedTeammateId(member.id)}
+                                className={`bg-white p-3 rounded-lg border border-gray-200 flex items-center gap-3 transition-all ${member.id ? 'cursor-pointer hover:border-converge-blue hover:shadow-sm' : ''}`}
+                            >
                                 <div className="w-8 h-8 rounded-full bg-converge-blue text-white flex items-center justify-center text-xs font-bold">
                                     {member.fullName ? member.fullName.substring(0,1) : "U"}
                                 </div>
