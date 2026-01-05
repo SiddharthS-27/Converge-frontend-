@@ -242,26 +242,26 @@ interface RatingViewProps {
 }
 
 const RatingView: React.FC<RatingViewProps> = ({ teammate, projectId, raterId, onClose }) => {
-    const [scores, setScores] = useState({
-        technical: 2.5,
-        reliability: 2.5,
-        communication: 2.5,
-        initiative: 2.5,
-        overall: 2.5
+    // Stores 8 specific scores for the 8 questions
+    const [rawScores, setRawScores] = useState<Record<string, number>>({
+        q1: 2.5, q2: 2.5, q3: 2.5, q4: 2.5, 
+        q5: 2.5, q6: 2.5, q7: 2.5, q8: 2.5
     });
     const [submitting, setSubmitting] = useState(false);
 
     const questions = [
-        { id: 'technical', label: 'Technical Contribution', desc: 'Made meaningful technical contributions. Quality of work met expectations.' },
-        { id: 'reliability', label: 'Reliability and Execution', desc: 'Met deadlines and commitments without repeated reminders.' },
-        { id: 'communication', label: 'Communication and Teamwork', desc: 'Communicated clearly, timely, and respectfully.' },
-        { id: 'initiative', label: 'Ownership and Initiative', desc: 'Took initiative beyond assigned tasks when needed.' },
-        { id: 'overall', label: 'Overall Collaboration Quality', desc: 'I would be happy to collaborate with this teammate again.' },
+        { id: 'q1', text: 'This teammate made meaningful technical contributions to the project.' },
+        { id: 'q2', text: 'The quality of this teammate’s work met or exceeded project expectations.' },
+        { id: 'q3', text: 'This teammate consistently met deadlines and commitments.' },
+        { id: 'q4', text: 'This teammate followed through on assigned responsibilities without repeated reminders.' },
+        { id: 'q5', text: 'This teammate communicated clearly and responded in a timely manner.' },
+        { id: 'q6', text: 'This teammate was respectful, cooperative, and supportive of the team.' },
+        { id: 'q7', text: 'This teammate took initiative beyond their assigned tasks when needed.' },
+        { id: 'q8', text: 'I would be happy to collaborate with this teammate again on a future project.' },
     ];
 
     const handleSubmit = async () => {
         // Robust ID check: try 'id', 'resumeId' (common mismatch in integration)
-        // Also checks if ID is 0 (valid in some DBs, though unlikely for PK)
         let rateeId = teammate.id;
         
         if (rateeId === undefined || rateeId === null) rateeId = (teammate as any).resumeId;
@@ -272,43 +272,33 @@ const RatingView: React.FC<RatingViewProps> = ({ teammate, projectId, raterId, o
         // Fallback for missing Rater ID from localStorage
         const finalRaterId = raterId || localStorage.getItem('userId');
 
-        console.log("RATING DEBUG:", {
-            teammateObj: teammate,
-            derivedRateeId: rateeId,
-            propRaterId: raterId,
-            localStorageRaterId: localStorage.getItem('userId'),
-            finalRaterId
-        });
-
         // Strict Check: Ensure both IDs exist
         if ((rateeId === undefined || rateeId === null) || !finalRaterId) {
              console.error("Missing IDs for Rating:", { rateeId, finalRaterId, teammate });
-             let errMsg = "Error: Missing critical IDs.\n";
-             if (rateeId === undefined || rateeId === null) {
-                 errMsg += `- Teammate ID not found in object. See console for 'teammateObj'.\nRaw Data: ${JSON.stringify(teammate)}\n`;
-             }
-             if (!finalRaterId) {
-                 errMsg += "- Your User ID not found. Please refresh page or logout/login.";
-             }
-             
-             alert(errMsg);
+             alert("Error: Missing critical IDs for rating submission.");
              return;
         }
 
         setSubmitting(true);
         try {
-            // STRICT CASTING TO NUMBER
-            // Ensure values sent to backend are integers, not strings
+            // Map the 8 questions to the 5 backend categories
+            const categoryScores = {
+                technical: (rawScores.q1 + rawScores.q2) / 2,     // Q1 + Q2
+                reliability: (rawScores.q3 + rawScores.q4) / 2,   // Q3 + Q4
+                communication: (rawScores.q5 + rawScores.q6) / 2, // Q5 + Q6
+                initiative: rawScores.q7,                         // Q7
+                overall: rawScores.q8                             // Q8
+            };
+
             const payload: RatingSubmission = {
                 rater_id: Number(finalRaterId),
                 ratee_id: Number(rateeId),
                 project_id: Number(projectId),
-                category_scores: scores
+                category_scores: categoryScores
             };
             
             await submitTeammateRating(payload);
             
-            // CHANGED: Use email instead of name to ensure something valid is always shown
             const displayIdentifier = teammate.email || "Teammate";
             alert(`Rating submitted for ${displayIdentifier}!`);
             
@@ -322,7 +312,7 @@ const RatingView: React.FC<RatingViewProps> = ({ teammate, projectId, raterId, o
     };
 
     const handleScoreChange = (key: string, value: string) => {
-        setScores(prev => ({ ...prev, [key]: parseFloat(value) }));
+        setRawScores(prev => ({ ...prev, [key]: parseFloat(value) }));
     };
 
     return (
@@ -334,27 +324,29 @@ const RatingView: React.FC<RatingViewProps> = ({ teammate, projectId, raterId, o
                 </div>
                 
                 <div className="p-6 space-y-6">
-                    {questions.map(q => (
+                    {questions.map((q, idx) => (
                         <div key={q.id}>
-                            <div className="flex justify-between items-baseline mb-2">
-                                <label className="font-bold text-sm text-slate-800">{q.label}</label>
-                                <span className="text-xs font-mono font-bold text-converge-blue bg-blue-50 px-2 py-0.5 rounded">
-                                    {(scores as any)[q.id]} / 5
+                            <div className="flex justify-between items-start mb-2 gap-4">
+                                <label className="text-sm font-medium text-slate-800 leading-snug">
+                                    <span className="font-bold text-slate-400 mr-2">{idx + 1}.</span>
+                                    {q.text}
+                                </label>
+                                <span className="text-xs font-mono font-bold text-converge-blue bg-blue-50 px-2 py-0.5 rounded shrink-0">
+                                    {rawScores[q.id]} / 5
                                 </span>
                             </div>
-                            <p className="text-xs text-slate-500 mb-3">{q.desc}</p>
                             <input 
                                 type="range" 
                                 min="0" 
                                 max="5" 
                                 step="0.5"
-                                value={(scores as any)[q.id]}
+                                value={rawScores[q.id]}
                                 onChange={(e) => handleScoreChange(q.id, e.target.value)}
                                 className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-converge-blue"
                             />
                             <div className="flex justify-between text-[10px] text-slate-400 mt-1 font-mono uppercase">
-                                <span>Poor (0)</span>
-                                <span>Excellent (5)</span>
+                                <span>Strongly Disagree (0)</span>
+                                <span>Strongly Agree (5)</span>
                             </div>
                         </div>
                     ))}
@@ -1095,23 +1087,23 @@ export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading,
 
 /**
  * ============================================================================
- * TAB 2b: EXPLORE TAB
+ * TAB 3: EXPLORE TAB
  * ============================================================================
  */
 export const ExploreTab: React.FC = () => {
   return (
     <ProjectFeed 
-      title="Global Explore Feed"
-      fetchFunction={getExploreProjects} 
-      emptyMessage="No global projects found."
-      emptySubMessage="Check back later for updates from the network."
+      title="Global Explore"
+      fetchFunction={getExploreProjects}
+      emptyMessage="No public projects found."
+      emptySubMessage="Check back later for new opportunities."
     />
   );
 };
 
 /**
  * ============================================================================
- * TAB 2c: INBOX (TEAMMATE REQUESTS)
+ * TAB 4: INBOX (TEAMMATE REQUESTS)
  * ============================================================================
  */
 interface TeammateRequestsTabProps {
@@ -1119,477 +1111,346 @@ interface TeammateRequestsTabProps {
 }
 
 export const TeammateRequestsTab: React.FC<TeammateRequestsTabProps> = ({ onProjectUpdate }) => {
-  const [requests, setRequests] = useState<TeammateRequest[]>([]);
-  const [loading, setLoading] = useState(true);
+    const [requests, setRequests] = useState<TeammateRequest[]>([]);
+    const [loading, setLoading] = useState(true);
 
-  const fetchRequests = () => {
-    setLoading(true);
-    getTeammateRequests()
-      .then(data => setRequests(data))
-      .catch(err => console.error(err))
-      .finally(() => setLoading(false));
-  };
+    const fetchRequests = () => {
+        setLoading(true);
+        getTeammateRequests()
+            .then(data => setRequests(data))
+            .catch(err => console.error(err))
+            .finally(() => setLoading(false));
+    };
 
-  useEffect(() => {
-    fetchRequests();
-  }, []);
+    useEffect(() => {
+        fetchRequests();
+    }, []);
 
-  const handleAccept = async (requestId: number) => {
-    try {
-      await acceptTeammateRequest(requestId);
-      
-      // 1. Refresh Inbox to remove the accepted item
-      fetchRequests();
+    const handleAccept = async (reqId: number) => {
+        try {
+            await acceptTeammateRequest(reqId);
+            fetchRequests();
+            if (onProjectUpdate) onProjectUpdate();
+        } catch (e) {
+            console.error(e);
+            alert("Failed to accept request.");
+        }
+    };
 
-      // 2. Trigger update in parent (Dashboard) to refresh My Projects
-      if (onProjectUpdate) {
-         onProjectUpdate();
-      }
+    if (loading) return <div className="flex justify-center p-10"><Loader2 className="animate-spin text-converge-blue" /></div>;
 
-      alert("Request accepted! Check 'My Projects' to see the project.");
-    } catch (e: any) {
-      alert("Failed to accept request.");
+    if (requests.length === 0) {
+        return (
+             <div className="flex flex-col items-center justify-center py-20 text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+               <Inbox className="w-12 h-12 mb-3 opacity-50" />
+               <p className="font-medium">No Pending Requests</p>
+               <p className="text-xs">Invitations to join projects will appear here.</p>
+           </div>
+        );
     }
-  };
 
-  const handleReject = (requestId: number) => {
-    // UI Only dismissal as per requirement (no backend endpoint provided)
-    if (confirm("Reject this request? It will be removed from your view.")) {
-       setRequests(prev => prev.filter(r => r.requestId !== requestId));
-    }
-  };
-
-  return (
-    <div className="space-y-6">
-       <div className="flex justify-between items-center">
-         <h2 className="text-xl font-display font-bold text-slate-900">Teammate Requests</h2>
-         <button onClick={fetchRequests} className="p-2 text-slate-400 hover:text-converge-blue transition-colors rounded-full hover:bg-slate-100">
-             <Layers className="w-4 h-4" />
-         </button>
-       </div>
-
-       {loading ? (
-         <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-converge-blue" /></div>
-       ) : requests.length === 0 ? (
-         <div className="text-center py-20 text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-             <Inbox className="w-12 h-12 mx-auto mb-3 opacity-20" />
-             <p className="mb-2 font-medium">No pending requests.</p>
-             <p className="text-xs">When projects invite you, they will appear here.</p>
-         </div>
-       ) : (
-         <div className="grid gap-4">
-           {requests.map(req => (
-             <div key={req.requestId} className="bg-white border border-gray-200 p-5 rounded-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4 hover:shadow-md transition-all">
-                <div>
-                   <div className="flex items-center gap-2 mb-1">
-                      <span className="bg-blue-50 text-blue-600 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider">Project Invite</span>
-                      <span className="text-xs text-slate-400 font-mono">{new Date(req.createdAt).toLocaleDateString()}</span>
-                   </div>
-                   <h3 className="text-lg font-bold text-slate-800">{req.projectTitle}</h3>
-                   <p className="text-sm text-slate-500">Invited by <span className="font-semibold text-slate-700">{req.requesterEmail}</span></p>
-                </div>
-                
-                <div className="flex items-center gap-2 w-full md:w-auto">
-                   <button 
-                     onClick={() => handleReject(req.requestId)}
-                     className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-2 bg-slate-50 text-slate-600 font-medium rounded-lg hover:bg-red-50 hover:text-red-600 transition-colors text-sm border border-slate-200 hover:border-red-200"
-                   >
-                     <X className="w-4 h-4" /> Reject
-                   </button>
-                   <button 
-                     onClick={() => handleAccept(req.requestId)}
-                     className="flex-1 md:flex-none flex items-center justify-center gap-2 px-6 py-2 bg-converge-emerald text-white font-bold rounded-lg hover:bg-emerald-600 transition-colors text-sm shadow-md shadow-emerald-500/20"
-                   >
-                     <Check className="w-4 h-4" /> Accept
-                   </button>
-                </div>
+    return (
+        <div className="space-y-4">
+             <div className="flex items-center gap-2 mb-4">
+                <Inbox className="w-5 h-5 text-slate-700" />
+                <h2 className="text-xl font-display font-bold text-slate-900">Incoming Requests</h2>
              </div>
-           ))}
-         </div>
-       )}
-    </div>
-  );
+             {requests.map(req => (
+                 <div key={req.requestId} className="bg-white p-5 rounded-xl border border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between shadow-sm gap-4 hover:border-converge-blue/50 transition-colors">
+                     <div>
+                         <div className="flex items-center gap-2 mb-1">
+                             <span className="bg-blue-50 text-blue-700 text-[10px] font-bold px-2 py-0.5 rounded border border-blue-100 uppercase tracking-wide">Invitation</span>
+                             <span className="text-xs text-slate-400">{new Date(req.createdAt).toLocaleDateString()}</span>
+                         </div>
+                         <p className="font-bold text-slate-800 text-lg">{req.projectTitle}</p>
+                         <p className="text-sm text-slate-500 flex items-center gap-1">
+                            From: <span className="font-semibold text-slate-700">{req.requesterEmail}</span>
+                         </p>
+                     </div>
+                     <div className="flex gap-3">
+                         <button className="px-4 py-2 bg-slate-100 text-slate-600 text-sm font-bold rounded-lg hover:bg-slate-200 transition-colors">Ignore</button>
+                         <button 
+                            onClick={() => handleAccept(req.requestId)}
+                            className="px-4 py-2 bg-converge-blue text-white text-sm font-bold rounded-lg hover:bg-blue-600 shadow-md shadow-blue-500/20 transition-all flex items-center gap-2"
+                        >
+                            <Check className="w-4 h-4" /> Accept
+                        </button>
+                     </div>
+                 </div>
+             ))}
+        </div>
+    );
 };
 
 /**
  * ============================================================================
- * TAB 3: UPLOAD RESUME TAB (DUMMY)
+ * TAB: UPLOAD RESUME
  * ============================================================================
  */
 export const UploadResumeTab: React.FC = () => {
-  return (
-    <div className="flex flex-col items-center justify-center h-[500px] border-2 border-dashed border-slate-200 rounded-xl bg-slate-50 text-slate-400">
-      <FileText className="w-16 h-16 mb-4 text-slate-300" />
-      <h3 className="text-lg font-semibold text-slate-600">Resume Upload</h3>
-      <p className="text-sm mb-6">Update your parsed identity node.</p>
-      <button className="px-6 py-2 bg-white border border-slate-300 rounded-lg text-slate-600 hover:bg-slate-50 font-medium text-sm disabled:opacity-50" disabled>
-        Feature Disabled
-      </button>
-    </div>
-  );
-};
+    return (
+        <div className="max-w-2xl mx-auto py-10">
+            <div className="text-center mb-8">
+                <h2 className="text-2xl font-bold text-slate-900">Update Profile Node</h2>
+                <p className="text-slate-500">Refresh your neural embeddings by uploading a new resume.</p>
+            </div>
+            
+            <div className="bg-slate-50 border-2 border-dashed border-slate-200 rounded-xl p-10 flex flex-col items-center justify-center text-center group hover:bg-slate-100 hover:border-converge-blue transition-all cursor-pointer">
+                <div className="bg-white p-4 rounded-full shadow-sm mb-4 group-hover:scale-110 transition-transform">
+                    <FileText className="w-8 h-8 text-converge-blue" />
+                </div>
+                <h3 className="text-lg font-bold text-slate-700 mb-1">Upload PDF Resume</h3>
+                <p className="text-sm text-slate-400 max-w-xs mx-auto mb-6">
+                    Drag and drop your file here, or click to browse. Max size 5MB.
+                </p>
+                <button className="px-6 py-2 bg-slate-900 text-white rounded-lg font-bold text-sm hover:bg-slate-800 transition-colors">
+                    Select File
+                </button>
+            </div>
+            
+            <div className="mt-6 bg-blue-50 p-4 rounded-lg border border-blue-100 flex gap-3">
+                <AlertCircle className="w-5 h-5 text-blue-600 shrink-0" />
+                <p className="text-sm text-blue-800">
+                    <span className="font-bold">Note:</span> Resume updates are processed by the Gemini extraction engine. It may take a few moments for your new skills to reflect in the matching algorithm.
+                </p>
+            </div>
+        </div>
+    );
+}
 
 /**
  * ============================================================================
- * TAB 4: POST OPPORTUNITY TAB
+ * TAB: POST OPPORTUNITY
  * ============================================================================
  */
 export const PostOpportunityTab: React.FC = () => {
-  // NEW STATE: Split into sequential steps
-  // FORM -> CREATING -> CREATED (Wait for user) -> ANALYZING -> RESULTS -> TEAMMATE_DETAIL
-  const [step, setStep] = useState<'FORM' | 'CREATING' | 'CREATED' | 'ANALYZING' | 'RESULTS' | 'TEAMMATE_DETAIL'>('FORM');
-  const [error, setError] = useState<string | null>(null);
-  const [formData, setFormData] = useState({
-    title: '',
-    description: '',
-    type: 'PROJECT',
-    skills: '',         
-    preferredTech: '',  
-    domains: '',        
-    github: '',
-    isPublic: true
-  });
-  
-  const [createdProjectId, setCreatedProjectId] = useState<string | number | null>(null);
-  const [mlResults, setMlResults] = useState<MLMatchResponse | null>(null);
-  const [selectedTeammateId, setSelectedTeammateId] = useState<string | number | null>(null);
-  
-  // State to track requests sent in the current session
-  const [sentRequests, setSentRequests] = useState<Set<number>>(new Set());
-
-  useEffect(() => {
-      // reset
-      setStep('FORM');
-      setFormData({
+    const [form, setForm] = useState({
         title: '',
         description: '',
+        skills: '',
+        preferredTech: '',
+        domains: '',
         type: 'PROJECT',
-        skills: '',         
-        preferredTech: '',  
-        domains: '',        
         github: '',
         isPublic: true
-      });
-      setMlResults(null);
-      setCreatedProjectId(null);
-      setSelectedTeammateId(null);
-      setSentRequests(new Set());
-  }, []);
+    });
+    const [loading, setLoading] = useState(false);
+    const [resultProject, setResultProject] = useState<any>(null); // Stores created project
+    const [matches, setMatches] = useState<MLMatchResponse | null>(null);
+    const [selectedCandidate, setSelectedCandidate] = useState<number | null>(null);
+    const [sentRequests, setSentRequests] = useState<Set<number>>(new Set());
 
-  /**
-   * STEP 1: Post Project to Spring Boot
-   */
-  const handlePostProject = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setStep('CREATING');
-    setError(null);
-    try {
-        const finalData = {
-           ...formData,
-           github: formData.type === 'OPEN_SOURCE' ? formData.github : ''
-        };
-        const createdProject = await createProject(finalData);
-        
-        if (createdProject && createdProject.id) {
-             setCreatedProjectId(createdProject.id);
-             setStep('CREATED'); // Stop here and wait for user input
-        } else {
-            throw new Error("Project created but ID missing. Cannot fetch matches.");
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setLoading(true);
+        try {
+            const project = await createProject(form);
+            setResultProject(project);
+            
+            // Immediately fetch matches
+            try {
+                const matchData = await getTeammateMatches(project.id);
+                setMatches(matchData);
+            } catch (err) {
+                console.warn("Could not fetch initial matches", err);
+            }
+
+        } catch (e) {
+            console.error(e);
+            alert("Failed to create project.");
+        } finally {
+            setLoading(false);
         }
-    } catch (e: any) {
-        console.error(e);
-        setError(e.message || "Failed to post opportunity.");
-        setStep('FORM'); 
+    };
+
+    const handleAddTeammate = async (candidateId: number) => {
+        if (!resultProject) return;
+        try {
+            const profile = await getUserProfileById(candidateId);
+            if (profile && profile.email) {
+                await addTeammate(resultProject.id, profile.email);
+                setSentRequests(prev => new Set(prev).add(candidateId));
+                alert(`Invite sent to ${profile.fullName || 'Candidate'}`);
+            }
+        } catch (e) {
+            console.error(e);
+            alert("Failed to send invite");
+        }
+    };
+
+    if (selectedCandidate) {
+        return <TeammateDetailView userId={selectedCandidate} onBack={() => setSelectedCandidate(null)} />;
     }
-  };
 
-  /**
-   * STEP 2: Find Teammates via ML Backend
-   */
-  const handleFindTeammates = async () => {
-      if (!createdProjectId) return;
-      setStep('ANALYZING');
-      try {
-          const matches = await getTeammateMatches(createdProjectId);
-          setMlResults(matches);
-          setStep('RESULTS');
-      } catch (e: any) {
-          console.error(e);
-          setError(e.message || "Failed to analyze teammates.");
-          setStep('CREATED'); // Go back to created screen so they can try again or skip
-      }
-  }
-
-  const handleSelectTeammate = (id: number) => {
-      setSelectedTeammateId(id);
-      setStep('TEAMMATE_DETAIL');
-  };
-
-  const handleAddTeammate = async (candidateId: number) => {
-      if (!createdProjectId) return;
-      try {
-          // Fetch profile to get email
-          const profile = await getUserProfileById(candidateId);
-          if (profile && profile.email) {
-             await addTeammate(createdProjectId, profile.email);
-             // Update local state
-             setSentRequests(prev => new Set(prev).add(candidateId));
-             alert(`Invitation sent to ${profile.fullName}. They must accept before joining.`);
-          } else {
-             alert("Could not retrieve candidate email to add.");
-          }
-      } catch (e) {
-          console.error(e);
-          alert("Failed to send invite.");
-      }
-  }
-
-  const resetForm = () => {
-      setStep('FORM');
-      setFormData({
-        title: '',
-        description: '',
-        type: 'PROJECT',
-        skills: '',         
-        preferredTech: '',  
-        domains: '',        
-        github: '',
-        isPublic: true
-      });
-      setMlResults(null);
-      setCreatedProjectId(null);
-      setSelectedTeammateId(null);
-      setSentRequests(new Set());
-  };
-
-  if (step === 'CREATING') {
-      return (
-          <div className="flex flex-col items-center justify-center h-[600px] text-center">
-             <div className="relative mb-8">
-                 <div className="w-24 h-24 rounded-full border-4 border-slate-100"></div>
-                 <div className="absolute top-0 left-0 w-24 h-24 rounded-full border-4 border-converge-blue border-t-transparent animate-spin"></div>
-                 <Send className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 text-converge-blue" />
-             </div>
-             <h2 className="text-2xl font-display font-bold text-slate-800 mb-2">Publishing Project</h2>
-             <p className="text-slate-500 max-w-md">Saving your opportunity to the decentralized ledger...</p>
-          </div>
-      );
-  }
-
-  if (step === 'CREATED') {
-      return (
-          <div className="flex flex-col items-center justify-center h-[600px] text-center animate-in fade-in zoom-in-95 duration-300">
-             <div className="w-20 h-20 bg-emerald-100 rounded-full flex items-center justify-center mb-6 text-emerald-600">
-                <CheckCircle className="w-10 h-10" />
-             </div>
-             <h2 className="text-3xl font-display font-bold text-slate-900 mb-2">Project Launched!</h2>
-             <p className="text-slate-500 max-w-md mb-10">Your project has been successfully posted to the network. What would you like to do next?</p>
-             
-             {error && (
-                <div className="mb-6 bg-red-50 text-red-600 p-3 rounded-lg border border-red-100 flex items-center max-w-md mx-auto">
-                    <AlertCircle className="w-5 h-5 mr-2" />
-                    {error}
+    if (resultProject) {
+        return (
+            <div className="animate-in fade-in slide-in-from-bottom-4">
+                <div className="bg-emerald-50 border border-emerald-100 p-6 rounded-xl mb-8 flex items-center justify-between">
+                    <div>
+                        <h2 className="text-xl font-bold text-emerald-800 flex items-center gap-2">
+                            <CheckCircle className="w-6 h-6" /> Project Initialized
+                        </h2>
+                        <p className="text-emerald-700 mt-1">Your project "{resultProject.title}" is now active on the network.</p>
+                    </div>
+                    <button 
+                        onClick={() => { setResultProject(null); setForm({ ...form, title: '', description: '' }); }}
+                        className="px-4 py-2 bg-white border border-emerald-200 text-emerald-700 font-bold rounded-lg hover:bg-emerald-100"
+                    >
+                        Create Another
+                    </button>
                 </div>
-            )}
 
-             <div className="flex flex-col sm:flex-row gap-4 w-full max-w-md px-6">
-                <button 
-                    onClick={handleFindTeammates}
-                    className="flex-1 bg-converge-violet hover:bg-violet-600 text-white font-bold py-4 rounded-xl transition-all shadow-lg shadow-violet-500/20 flex items-center justify-center gap-2 group"
-                >
-                    <Sparkles className="w-5 h-5 group-hover:animate-pulse" />
-                    Find Suitable Teammates
-                </button>
-                <button 
-                    onClick={resetForm}
-                    className="flex-1 bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 font-bold py-4 rounded-xl transition-colors flex items-center justify-center gap-2"
-                >
-                    <ArrowLeft className="w-5 h-5" />
-                    Post Another
-                </button>
-             </div>
-          </div>
-      );
-  }
+                {matches ? (
+                    <div>
+                        <h3 className="text-xl font-bold text-slate-900 mb-4">AI Recommended Teammates</h3>
+                        <MatchResultsView 
+                            matchData={matches} 
+                            onSelectCandidate={setSelectedCandidate}
+                            onAddTeammate={handleAddTeammate}
+                            sentRequests={sentRequests}
+                        />
+                    </div>
+                ) : (
+                    <div className="flex justify-center p-12">
+                         <Loader2 className="w-8 h-8 animate-spin text-converge-blue" />
+                    </div>
+                )}
+            </div>
+        );
+    }
 
-  if (step === 'ANALYZING') {
-      return (
-          <div className="flex flex-col items-center justify-center h-[600px] text-center">
-             <div className="relative mb-8">
-                 <div className="w-24 h-24 rounded-full border-4 border-slate-100"></div>
-                 <div className="absolute top-0 left-0 w-24 h-24 rounded-full border-4 border-converge-violet border-t-transparent animate-spin"></div>
-                 <Sparkles className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 text-converge-violet animate-pulse" />
-             </div>
-             <h2 className="text-2xl font-display font-bold text-slate-800 mb-2">Analyzing Candidates</h2>
-             <p className="text-slate-500 max-w-md">Querying Neural Matching Engine against {formData.skills}...</p>
-          </div>
-      );
-  }
+    return (
+        <div className="max-w-3xl mx-auto">
+            <div className="mb-8">
+                <h2 className="text-2xl font-bold text-slate-900">Post Opportunity</h2>
+                <p className="text-slate-500">Define your project parameters to broadcast to the network.</p>
+            </div>
 
-  if (step === 'RESULTS' && mlResults) {
-      return (
-          <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-             <div className="flex justify-between items-center mb-6">
+            <form onSubmit={handleSubmit} className="space-y-6 bg-white p-8 rounded-xl border border-gray-200 shadow-sm">
+                
+                {/* TITLE */}
                 <div>
-                    <h2 className="text-2xl font-display font-bold text-slate-900">Matches Found</h2>
-                    <p className="text-converge-violet font-medium flex items-center gap-2 mt-1">
-                        <Users className="w-4 h-4" /> Recommended for your project
-                    </p>
-                </div>
-                <button 
-                  onClick={resetForm} 
-                  className="text-sm font-medium text-slate-500 hover:text-slate-900"
-                >
-                    Start Over
-                </button>
-             </div>
-             
-             {/* Reuse the result view component */}
-             <MatchResultsView 
-                 matchData={mlResults} 
-                 onSelectCandidate={handleSelectTeammate}
-                 onAddTeammate={handleAddTeammate}
-                 sentRequests={sentRequests}
-             />
-          </div>
-      );
-  }
-
-  if (step === 'TEAMMATE_DETAIL' && selectedTeammateId) {
-      return (
-          <TeammateDetailView 
-             userId={selectedTeammateId} 
-             onBack={() => setStep('RESULTS')} 
-          />
-      );
-  }
-
-  return (
-    <div className="max-w-3xl mx-auto">
-       <div className="mb-8 border-b border-gray-200 pb-6">
-          <h2 className="text-2xl font-display font-bold text-slate-900">Post Opportunity</h2>
-          <p className="text-slate-500 mt-1">Share your idea. It will be listed in the My Projects feed.</p>
-       </div>
-
-       {error && (
-            <div className="mb-6 bg-red-50 text-red-600 p-3 rounded-lg border border-red-100 flex items-center">
-                <AlertCircle className="w-5 h-5 mr-2" />
-                {error}
-            </div>
-       )}
-
-       <form onSubmit={handlePostProject} className="space-y-6">
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-2">Title</label>
-            <input 
-               required
-               type="text" 
-               className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:ring-2 focus:ring-converge-blue/20 outline-none transition-all"
-               placeholder="e.g. AI-Powered Traffic System"
-               value={formData.title}
-               onChange={e => setFormData({...formData, title: e.target.value})}
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-6">
-            <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">Type</label>
-                <select 
-                    className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:ring-2 focus:ring-converge-blue/20 outline-none"
-                    value={formData.type}
-                    onChange={e => setFormData({...formData, type: e.target.value})}
-                >
-                    <option value="PROJECT">Project</option>
-                    <option value="RESEARCH">Research</option>
-                    <option value="OPEN_SOURCE">Open Source</option>
-                </select>
-            </div>
-            <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">Visibility</label>
-                <select 
-                    className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:ring-2 focus:ring-converge-blue/20 outline-none"
-                    value={formData.isPublic ? 'public' : 'private'}
-                    onChange={e => setFormData({...formData, isPublic: e.target.value === 'public'})}
-                >
-                    <option value="public">Public (Visible to all)</option>
-                    <option value="private">Private (Invite only)</option>
-                </select>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-2">Required Skills</label>
-            <input 
-               type="text" 
-               required
-               className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:ring-2 focus:ring-converge-blue/20 outline-none transition-all"
-               placeholder="Python, React, TensorFlow (Comma separated)"
-               value={formData.skills}
-               onChange={e => setFormData({...formData, skills: e.target.value})}
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-6">
-            <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">Preferred Technologies</label>
-                <input 
-                   type="text" 
-                   className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:ring-2 focus:ring-converge-blue/20 outline-none transition-all"
-                   placeholder="Docker, AWS, Redis..."
-                   value={formData.preferredTech}
-                   onChange={e => setFormData({...formData, preferredTech: e.target.value})}
-                />
-            </div>
-            <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">Domains Involved</label>
-                <input 
-                   type="text" 
-                   className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:ring-2 focus:ring-converge-blue/20 outline-none transition-all"
-                   placeholder="FinTech, Healthcare, ML..."
-                   value={formData.domains}
-                   onChange={e => setFormData({...formData, domains: e.target.value})}
-                />
-            </div>
-          </div>
-
-          {formData.type === 'OPEN_SOURCE' && (
-            <div className="animate-in fade-in slide-in-from-top-2">
-                <label className="block text-sm font-medium text-slate-700 mb-2">GitHub Repository</label>
-                <div className="relative">
-                    <Github className="absolute top-3.5 left-3 w-5 h-5 text-gray-400" />
+                    <label className="block text-sm font-bold text-slate-700 mb-2">Project Title</label>
                     <input 
-                    type="url" 
-                    required
-                    className="w-full pl-10 p-3 border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:ring-2 focus:ring-converge-blue/20 outline-none transition-all"
-                    placeholder="https://github.com/username/repo"
-                    value={formData.github}
-                    onChange={e => setFormData({...formData, github: e.target.value})}
+                        type="text" 
+                        required
+                        value={form.title}
+                        onChange={e => setForm({...form, title: e.target.value})}
+                        className="w-full px-4 py-3 bg-slate-50 border border-gray-200 rounded-lg focus:outline-none focus:border-converge-blue transition-colors"
+                        placeholder="e.g. Autonomous Drone Navigation"
                     />
                 </div>
-            </div>
-          )}
 
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-2">Description</label>
-            <textarea 
-               required
-               rows={5}
-               className="w-full p-3 border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:ring-2 focus:ring-converge-blue/20 outline-none transition-all resize-none"
-               placeholder="Describe the problem you are solving..."
-               value={formData.description}
-               onChange={e => setFormData({...formData, description: e.target.value})}
-            ></textarea>
-          </div>
+                {/* TYPE & DOMAINS */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label className="block text-sm font-bold text-slate-700 mb-2">Type</label>
+                        <div className="relative">
+                            <select 
+                                value={form.type}
+                                onChange={e => setForm({...form, type: e.target.value})}
+                                className="w-full px-4 py-3 bg-slate-50 border border-gray-200 rounded-lg focus:outline-none focus:border-converge-blue appearance-none"
+                            >
+                                <option value="PROJECT">Project</option>
+                                <option value="RESEARCH">Research Paper</option>
+                                <option value="OPEN_SOURCE">Open Source</option>
+                            </select>
+                            <div className="absolute right-3 top-3.5 pointer-events-none text-slate-400">
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                         <label className="block text-sm font-bold text-slate-700 mb-2">Domains</label>
+                         <input 
+                            type="text" 
+                            value={form.domains}
+                            onChange={e => setForm({...form, domains: e.target.value})}
+                            className="w-full px-4 py-3 bg-slate-50 border border-gray-200 rounded-lg focus:outline-none focus:border-converge-blue"
+                            placeholder="e.g. AI, IoT, FinTech"
+                        />
+                    </div>
+                </div>
 
-          <div className="pt-4">
-             <button type="submit" className="w-full bg-slate-900 text-white font-bold py-4 rounded-xl hover:bg-slate-800 transition-colors flex justify-center items-center gap-2">
-                <Send className="w-4 h-4" /> Launch Project
-             </button>
-          </div>
-       </form>
-    </div>
-  );
-};
+                {/* DESCRIPTION */}
+                <div>
+                    <label className="block text-sm font-bold text-slate-700 mb-2">Description</label>
+                    <textarea 
+                        required
+                        value={form.description}
+                        onChange={e => setForm({...form, description: e.target.value})}
+                        rows={5}
+                        className="w-full px-4 py-3 bg-slate-50 border border-gray-200 rounded-lg focus:outline-none focus:border-converge-blue resize-none"
+                        placeholder="Describe the problem, solution, and goals..."
+                    />
+                </div>
+
+                {/* SKILLS */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                         <label className="block text-sm font-bold text-slate-700 mb-2">Required Skills (Comma separated)</label>
+                         <input 
+                            type="text" 
+                            required
+                            value={form.skills}
+                            onChange={e => setForm({...form, skills: e.target.value})}
+                            className="w-full px-4 py-3 bg-slate-50 border border-gray-200 rounded-lg focus:outline-none focus:border-converge-blue"
+                            placeholder="e.g. Python, React, TensorFlow"
+                        />
+                    </div>
+                    <div>
+                         <label className="block text-sm font-bold text-slate-700 mb-2">Preferred Tech</label>
+                         <input 
+                            type="text" 
+                            value={form.preferredTech}
+                            onChange={e => setForm({...form, preferredTech: e.target.value})}
+                            className="w-full px-4 py-3 bg-slate-50 border border-gray-200 rounded-lg focus:outline-none focus:border-converge-blue"
+                            placeholder="e.g. AWS, Docker"
+                        />
+                    </div>
+                </div>
+
+                {/* GITHUB & VISIBILITY */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                         <label className="block text-sm font-bold text-slate-700 mb-2">GitHub Repository (Optional)</label>
+                         <div className="relative">
+                            <Github className="absolute left-3 top-3.5 w-5 h-5 text-slate-400" />
+                            <input 
+                                type="url" 
+                                value={form.github}
+                                onChange={e => setForm({...form, github: e.target.value})}
+                                className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-gray-200 rounded-lg focus:outline-none focus:border-converge-blue"
+                                placeholder="https://github.com/..."
+                            />
+                         </div>
+                    </div>
+                    <div className="flex items-center pt-8">
+                        <label className="flex items-center gap-3 cursor-pointer">
+                            <div className={`w-12 h-6 rounded-full p-1 transition-colors ${form.isPublic ? 'bg-converge-blue' : 'bg-gray-300'}`}>
+                                <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${form.isPublic ? 'translate-x-6' : ''}`}></div>
+                            </div>
+                            <input type="checkbox" className="hidden" checked={form.isPublic} onChange={e => setForm({...form, isPublic: e.target.checked})} />
+                            <span className="text-sm font-bold text-slate-700">Public Visibility</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div className="pt-4 border-t border-gray-100 flex justify-end">
+                    <button 
+                        type="submit" 
+                        disabled={loading}
+                        className="px-8 py-3 bg-slate-900 text-white font-bold rounded-xl shadow-lg hover:bg-slate-800 transition-all flex items-center gap-2"
+                    >
+                        {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Plus className="w-5 h-5" />}
+                        Broadcast Opportunity
+                    </button>
+                </div>
+
+            </form>
+        </div>
+    );
+}
 
 /**
  * ============================================================================
