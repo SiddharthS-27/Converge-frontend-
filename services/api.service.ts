@@ -21,9 +21,9 @@ const ML_RATING_URL = `${ML_BACKEND_BASE}/api/ratings/submit/`;
 const mapToFrontendOpportunity = (item: any): Opportunity => {
     // Helper to process skills which might be array OR comma-separated string
     let skills: string[] = [];
-    if (Array.isArray(item.requiredSkills)) {
+    if (Array.isArray(item.requiredSkills)) { // if required skills is present in json as an array
         skills = item.requiredSkills;
-    } else if (typeof item.requiredSkills === 'string') {
+    } else if (typeof item.requiredSkills === 'string') { // if skills are present in json as individual strings
         skills = item.requiredSkills.split(',').map((s:string) => s.trim());
     } else if (Array.isArray(item.technologies)) {
         skills = item.technologies;
@@ -73,7 +73,7 @@ const mapToFrontendOpportunity = (item: any): Opportunity => {
         // Extract ID searching multiple common field names
         // Note: Check for !== undefined because ID could be 0 (though rare for PK)
         let extractedId = t.id;
-        if (extractedId === undefined) extractedId = t.resumeId;
+        if (extractedId === undefined) extractedId = t.resumeId; // because Different APIs / DB layers / serializers may name IDs differently
         if (extractedId === undefined) extractedId = t.resume_id;
         if (extractedId === undefined) extractedId = t.userId;
         if (extractedId === undefined) extractedId = t.user_id;
