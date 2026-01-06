@@ -30,7 +30,8 @@ interface DashboardProps {
  * Renders sub-components based on the active tab.
  */
 export const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
-  const [activeTab, setActiveTab] = useState<DashboardTab>(DashboardTab.PROFILE);
+  // Default to EXPLORE as it is now the first item
+  const [activeTab, setActiveTab] = useState<DashboardTab>(DashboardTab.EXPLORE);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [profileData, setProfileData] = useState<ParsedProfile | null>(null);
@@ -95,10 +96,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
         return <MyProjectsTab projects={myProjects} loading={projectsLoading} onRefresh={fetchMyProjects} currentUser={profileData} />;
       case DashboardTab.EXPLORE:
         return <ExploreTab />;
-      case DashboardTab.INBOX: // New case
+      case DashboardTab.INBOX: 
         return <TeammateRequestsTab onProjectUpdate={fetchMyProjects} />;
       case DashboardTab.UPLOAD:
-        return <UploadResumeTab />;
+        return <UploadResumeTab />; // Kept for safety, though link is removed
       case DashboardTab.POST:
         return <PostOpportunityTab />;
       case DashboardTab.HOF:
@@ -139,16 +140,19 @@ export const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
 
         {/* Navigation Items */}
         <div className="flex-grow p-4 space-y-2 overflow-y-auto">
-           <div className="text-xs font-bold text-slate-400 uppercase tracking-wider px-4 mb-2 mt-4">Main Menu</div>
-           <NavItem tab={DashboardTab.PROFILE} icon={Terminal} label="Profile Node" />
-           <NavItem tab={DashboardTab.MY_PROJECTS} icon={FolderGit2} label="My Projects" />
+           
+           <div className="text-xs font-bold text-slate-400 uppercase tracking-wider px-4 mb-2 mt-4">Discover</div>
            <NavItem tab={DashboardTab.EXPLORE} icon={Globe} label="Global Explore" />
+           <NavItem tab={DashboardTab.HOF} icon={Trophy} label="Hall of Fame" />
+           
+           <div className="text-xs font-bold text-slate-400 uppercase tracking-wider px-4 mb-2 mt-6">Collaborate</div>
+           <NavItem tab={DashboardTab.MY_PROJECTS} icon={FolderGit2} label="My Projects" />
+           <NavItem tab={DashboardTab.POST} icon={PlusCircle} label="Post Opportunity" />
+           
+           <div className="text-xs font-bold text-slate-400 uppercase tracking-wider px-4 mb-2 mt-6">Account</div>
+           <NavItem tab={DashboardTab.PROFILE} icon={Terminal} label="My Profile" />
            <NavItem tab={DashboardTab.INBOX} icon={Inbox} label="Requests Inbox" />
            
-           <div className="text-xs font-bold text-slate-400 uppercase tracking-wider px-4 mb-2 mt-6">Actions</div>
-           <NavItem tab={DashboardTab.POST} icon={PlusCircle} label="Post Opportunity" />
-           <NavItem tab={DashboardTab.UPLOAD} icon={UploadCloud} label="Upload Resume" />
-           <NavItem tab={DashboardTab.HOF} icon={Trophy} label="Hall of Fame" />
         </div>
 
         {/* User Footer */}

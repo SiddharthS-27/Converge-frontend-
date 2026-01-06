@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { ParsedProfile, Opportunity, TeammateMatch, MLMatchResponse, TeammateRequest, Teammate, RatingSubmission } from '../types';
 import { 
@@ -7,7 +8,8 @@ import {
   FileText, Trophy, Loader2, AlertCircle, 
   FolderGit2, ArrowLeft, BarChart, Users,
   Mail, Building2, BookOpen, GraduationCap, Download, Plus,
-  Inbox, Check, X, Clock, AlertTriangle, Star, Trash2
+  Inbox, Check, X, Clock, AlertTriangle, Star, Trash2,
+  UploadCloud
 } from 'lucide-react';
 import { 
     getMyProjects, 
@@ -49,63 +51,71 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({ data, loading, error, on
   };
 
   return (
-    <div className="bg-converge-bg rounded-xl shadow-lg border border-slate-700 overflow-hidden flex flex-col min-h-[600px] h-full relative">
-      <div className="px-6 py-4 border-b border-slate-700 bg-slate-800/50 flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-slate-200 flex items-center uppercase tracking-wider">
-          <Terminal className="w-4 h-4 mr-2 text-converge-emerald" />
-          Profile Entity Data
-        </h3>
-        <div className="flex items-center gap-3">
-            <button 
-                onClick={handleDownload}
-                className="flex items-center gap-2 px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold rounded-lg border border-slate-600 transition-all shadow-sm"
-            >
-                <Download className="w-3 h-3" /> Download Resume PDF
-            </button>
-            {data && (
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                <User className="w-3 h-3 mr-1" /> Active
-            </span>
-            )}
+    <div className="space-y-8">
+      {/* 1. DATA TERMINAL */}
+      <div className="bg-converge-bg rounded-xl shadow-lg border border-slate-700 overflow-hidden flex flex-col min-h-[500px] relative">
+        <div className="px-6 py-4 border-b border-slate-700 bg-slate-800/50 flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-slate-200 flex items-center uppercase tracking-wider">
+            <Terminal className="w-4 h-4 mr-2 text-converge-emerald" />
+            Profile Entity Data
+          </h3>
+          <div className="flex items-center gap-3">
+              <button 
+                  onClick={handleDownload}
+                  className="flex items-center gap-2 px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold rounded-lg border border-slate-600 transition-all shadow-sm"
+              >
+                  <Download className="w-3 h-3" /> Download Resume PDF
+              </button>
+              {data && (
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                  <User className="w-3 h-3 mr-1" /> Active
+              </span>
+              )}
+          </div>
+        </div>
+
+        <div className="p-0 flex-grow overflow-hidden relative bg-slate-900/50">
+          {loading ? (
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-500">
+              <Loader2 className="w-8 h-8 animate-spin mb-4 text-converge-blue" />
+              <p className="font-mono text-sm">Fetching Node Data...</p>
+            </div>
+          ) : error ? (
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-red-400 p-8 text-center">
+              <div className="bg-red-500/10 p-4 rounded-full mb-4 border border-red-500/20">
+                <AlertCircle className="w-8 h-8" />
+              </div>
+              <h4 className="font-medium text-lg text-white mb-2">Connection Error</h4>
+              <p className="text-sm opacity-80 max-w-md mb-6 whitespace-pre-wrap">{error}</p>
+              <button onClick={onRetry} className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg border border-slate-700 text-sm">
+                Retry Connection
+              </button>
+            </div>
+          ) : data ? (
+            <div className="absolute inset-0 overflow-auto custom-scrollbar p-8">
+              <div className="space-y-2 font-mono text-sm">
+                {Object.entries(data).map(([key, value]) => (
+                  <div key={key} className="flex flex-col sm:flex-row sm:items-start hover:bg-white/5 p-2 rounded transition-colors border-b border-white/5 last:border-0">
+                    <span className="text-converge-violet font-semibold sm:w-48 shrink-0 uppercase text-xs tracking-wider pt-0.5">{key}</span>
+                    <span className="text-slate-300 break-words flex-1">
+                      {typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center h-full text-slate-500">
+              <Layers className="w-8 h-8 mb-2 opacity-50" />
+              <p>No Data Available</p>
+            </div>
+          )}
         </div>
       </div>
 
-      <div className="p-0 flex-grow overflow-hidden relative bg-slate-900/50">
-        {loading ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-500">
-            <Loader2 className="w-8 h-8 animate-spin mb-4 text-converge-blue" />
-            <p className="font-mono text-sm">Fetching Node Data...</p>
-          </div>
-        ) : error ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-red-400 p-8 text-center">
-            <div className="bg-red-500/10 p-4 rounded-full mb-4 border border-red-500/20">
-              <AlertCircle className="w-8 h-8" />
-            </div>
-            <h4 className="font-medium text-lg text-white mb-2">Connection Error</h4>
-            <p className="text-sm opacity-80 max-w-md mb-6 whitespace-pre-wrap">{error}</p>
-            <button onClick={onRetry} className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg border border-slate-700 text-sm">
-              Retry Connection
-            </button>
-          </div>
-        ) : data ? (
-          <div className="absolute inset-0 overflow-auto custom-scrollbar p-8">
-            <div className="space-y-2 font-mono text-sm">
-              {Object.entries(data).map(([key, value]) => (
-                <div key={key} className="flex flex-col sm:flex-row sm:items-start hover:bg-white/5 p-2 rounded transition-colors border-b border-white/5 last:border-0">
-                  <span className="text-converge-violet font-semibold sm:w-48 shrink-0 uppercase text-xs tracking-wider pt-0.5">{key}</span>
-                  <span className="text-slate-300 break-words flex-1">
-                    {typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-col items-center justify-center h-full text-slate-500">
-            <Layers className="w-8 h-8 mb-2 opacity-50" />
-            <p>No Data Available</p>
-          </div>
-        )}
+      {/* 2. UPLOAD RESUME SECTION (EMBEDDED) */}
+      <div className="pt-8 border-t border-gray-100">
+          <UploadResumeTab />
       </div>
     </div>
   );
@@ -1263,25 +1273,28 @@ export const UploadResumeTab: React.FC = () => {
     };
 
     return (
-        <div className="max-w-2xl mx-auto py-10">
-            <div className="text-center mb-8">
-                <h2 className="text-2xl font-bold text-slate-900">Update Profile Node</h2>
-                <p className="text-slate-500">Refresh your neural embeddings by uploading a new resume.</p>
+        <div className="w-full">
+            <div className="text-left mb-6">
+                <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+                    <UploadCloud className="w-5 h-5 text-converge-blue" />
+                    Update Profile Node
+                </h2>
+                <p className="text-sm text-slate-500">Refresh your neural embeddings by uploading a new resume.</p>
             </div>
             
-            <div className="bg-slate-50 border-2 border-dashed border-slate-200 rounded-xl p-10 flex flex-col items-center justify-center text-center group hover:bg-slate-100 hover:border-converge-blue transition-all relative">
-                <div className="bg-white p-4 rounded-full shadow-sm mb-4 group-hover:scale-110 transition-transform">
+            <div className="bg-slate-50 border-2 border-dashed border-slate-200 rounded-xl p-8 flex flex-col items-center justify-center text-center group hover:bg-slate-100 hover:border-converge-blue transition-all relative">
+                <div className="bg-white p-3 rounded-full shadow-sm mb-3 group-hover:scale-110 transition-transform">
                     {uploading ? (
-                        <Loader2 className="w-8 h-8 text-converge-blue animate-spin" />
+                        <Loader2 className="w-6 h-6 text-converge-blue animate-spin" />
                     ) : (
-                        <FileText className="w-8 h-8 text-converge-blue" />
+                        <FileText className="w-6 h-6 text-converge-blue" />
                     )}
                 </div>
-                <h3 className="text-lg font-bold text-slate-700 mb-1">
+                <h3 className="text-base font-bold text-slate-700 mb-1">
                     {uploading ? 'Uploading...' : 'Upload PDF Resume'}
                 </h3>
-                <p className="text-sm text-slate-400 max-w-xs mx-auto mb-6">
-                    Drag and drop your file here, or click to browse. Max size 5MB.
+                <p className="text-xs text-slate-400 max-w-xs mx-auto mb-4">
+                    Drag and drop, or click to browse. Max 5MB.
                 </p>
                 
                 <input 
@@ -1292,15 +1305,15 @@ export const UploadResumeTab: React.FC = () => {
                     className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                 />
                 
-                <button className="px-6 py-2 bg-slate-900 text-white rounded-lg font-bold text-sm hover:bg-slate-800 transition-colors pointer-events-none">
+                <button className="px-4 py-2 bg-slate-900 text-white rounded-lg font-bold text-xs hover:bg-slate-800 transition-colors pointer-events-none">
                     Select File
                 </button>
             </div>
             
-            <div className="mt-6 bg-blue-50 p-4 rounded-lg border border-blue-100 flex gap-3">
-                <AlertCircle className="w-5 h-5 text-blue-600 shrink-0" />
-                <p className="text-sm text-blue-800">
-                    <span className="font-bold">Note:</span> Resume updates are processed by the Gemini extraction engine. It may take a few moments for your new skills to reflect in the matching algorithm.
+            <div className="mt-4 flex gap-2 items-start">
+                <AlertCircle className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                <p className="text-xs text-blue-800 leading-snug">
+                    <span className="font-bold">Note:</span> Resume updates trigger the Gemini extraction engine. It may take a moment for new skills to reflect in matching.
                 </p>
             </div>
         </div>
