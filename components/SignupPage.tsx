@@ -14,7 +14,9 @@ import {
   GraduationCap, 
   Signal,
   FileUp,
-  CheckCircle
+  CheckCircle,
+  Loader2,
+  Terminal
 } from 'lucide-react';
 import { registerUser, fileToBase64 } from '../services/api.service';
 
@@ -57,6 +59,11 @@ export const SignupPage: React.FC<SignupPageProps> = ({ onSignupSuccess, onNavig
   const [resumeBase64, setResumeBase64] = useState(''); // NEW: Store raw base64
   const [isLoading, setIsLoading] = useState(false);
   const [isProcessingPdf, setIsProcessingPdf] = useState(false);
+  
+  // Progress State
+  const [progress, setProgress] = useState(0);
+  const [statusText, setStatusText] = useState("");
+
   const [error, setError] = useState<string | null>(null);
 
   // Configure PDF.js worker on mount
@@ -94,6 +101,30 @@ export const SignupPage: React.FC<SignupPageProps> = ({ onSignupSuccess, onNavig
 
     setIsProcessingPdf(true);
     setError(null);
+    setProgress(0);
+    
+    // Simulate progress steps describing backend/processing logic
+    const steps = [
+        "Initializing file stream...",
+        "Reading binary data...",
+        "Converting to Base64 encoding...",
+        "Loading PDF document structure...",
+        "Extracting semantic text layers...",
+        "Normalizing content...",
+        "Finalizing data preparation..."
+    ];
+    
+    let stepIndex = 0;
+    setStatusText(steps[0]);
+
+    const interval = setInterval(() => {
+        setProgress(prev => {
+            if (prev >= 90) return prev;
+            return prev + Math.random() * 15;
+        });
+        stepIndex = (stepIndex + 1) % steps.length;
+        setStatusText(steps[stepIndex]);
+    }, 400);
 
     try {
       // 1. Convert to Base64 for backend storage
@@ -117,12 +148,18 @@ export const SignupPage: React.FC<SignupPageProps> = ({ onSignupSuccess, onNavig
       }
 
       setResumeText(fullText.trim());
+      setProgress(100);
+      setStatusText("Processing Complete");
       
     } catch (err) {
       console.error("PDF Processing failed:", err);
       setError("Failed to parse PDF content.");
     } finally {
-      setIsProcessingPdf(false);
+      clearInterval(interval);
+      // Small delay to show 100% completion before switching UI
+      setTimeout(() => {
+          setIsProcessingPdf(false);
+      }, 600);
     }
   };
 
@@ -434,21 +471,29 @@ export const SignupPage: React.FC<SignupPageProps> = ({ onSignupSuccess, onNavig
                     />
                     <label 
                       htmlFor="resume-upload" 
-                      className={`flex flex-col items-center justify-center w-full h-24 border-2 border-dashed rounded-xl cursor-pointer transition-all duration-200 group
+                      className={`flex flex-col items-center justify-center w-full h-24 border-2 border-dashed rounded-xl cursor-pointer transition-all duration-200 group overflow-hidden relative
                         ${isProcessingPdf 
-                          ? 'bg-blue-50 border-blue-200' 
+                          ? 'bg-slate-50 border-slate-300' 
                           : resumeText 
                             ? 'bg-emerald-50 border-emerald-200 hover:bg-emerald-100 hover:border-emerald-300'
                             : 'bg-gray-50 border-gray-200 hover:bg-blue-50 hover:border-converge-blue'
                         }`}
                     >
                       {isProcessingPdf ? (
-                        <div className="flex flex-col items-center gap-2 text-converge-blue animate-pulse">
-                          <Cpu className="w-6 h-6 animate-spin" />
-                          <span className="text-xs font-semibold">Extracting Neural Data...</span>
+                        <div className="w-full px-8 flex flex-col items-center z-10">
+                          <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden mb-2">
+                             <div 
+                                className="h-full bg-gradient-to-r from-converge-blue to-converge-violet transition-all duration-300 ease-out"
+                                style={{ width: `${progress}%` }}
+                             ></div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                             <Loader2 className="w-3 h-3 animate-spin text-converge-blue" />
+                             <span className="text-[10px] font-mono text-slate-600 uppercase tracking-wide">{statusText}</span>
+                          </div>
                         </div>
                       ) : resumeText ? (
-                        <div className="flex flex-col items-center gap-2 text-emerald-600">
+                        <div className="flex flex-col items-center gap-2 text-emerald-600 animate-in fade-in zoom-in-95 duration-300">
                           <CheckCircle className="w-6 h-6" />
                           <div className="text-center">
                             <span className="text-xs font-semibold">Resume Analyzed</span>

@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { ParsedProfile, Opportunity, TeammateMatch, MLMatchResponse, TeammateRequest, Teammate, RatingSubmission } from '../types';
 import { 
@@ -576,668 +575,69 @@ const TeammateDetailView: React.FC<TeammateDetailViewProps> = ({ userId, onBack 
 /**
  * ============================================================================
  * COMPONENT: MATCH RESULTS VIEW
- * Reused for Post Result and My Projects Detail
- * Updated to allow clicking on candidate card and Contact button.
+ * Displays list of candidate matches returned from ML backend.
  * ============================================================================
  */
 interface MatchResultsViewProps {
-  matchData: MLMatchResponse;
-  onSelectCandidate: (candidateId: number) => void;
-  onAddTeammate?: (candidateId: number) => void;
-  sentRequests?: Set<number>; // New prop to track sent requests
+    matchData: MLMatchResponse;
+    onSelectCandidate: (id: number) => void;
+    onAddTeammate: (id: number) => void;
+    sentRequests: Set<number>;
 }
 
 const MatchResultsView: React.FC<MatchResultsViewProps> = ({ matchData, onSelectCandidate, onAddTeammate, sentRequests }) => {
-    // Helper to robustly extract rating
-    const getRatingValue = (r: any): number | null => {
-        if (typeof r === 'number') return r;
-        if (r && typeof r === 'object') {
-            // Check specific keys that might hold the average
-            if (typeof r.average === 'number') return r.average;
-            if (typeof r.overall === 'number') return r.overall;
-            if (typeof r.value === 'number') return r.value;
-            // Fallback: If it contains numeric values, average them
-            const values = Object.values(r).filter(v => typeof v === 'number') as number[];
-            if (values.length > 0) return values.reduce((a, b) => a + b, 0) / values.length;
-        }
-        return null;
-    };
-
-    const handleDownloadResume = async (e: React.MouseEvent, id: number) => {
-        e.stopPropagation();
-        try {
-            await downloadUserResume(id);
-        } catch (err) {
-            alert("Could not download resume. File might not exist.");
-        }
-    };
-
     return (
-        <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-6 pb-20">
-            
-            {/* Project Metadata Summary */}
-            <div className="bg-slate-50 p-6 rounded-xl border border-slate-200">
-                <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-lg font-bold text-slate-800">{matchData.project_metadata.title}</h3>
-                    <span className="text-xs font-mono bg-white border px-2 py-1 rounded text-slate-500">ID: {matchData.project_id}</span>
-                </div>
-                <p className="text-sm text-slate-600 mb-4">{matchData.project_metadata.description}</p>
-                <div className="flex flex-wrap gap-2">
-                    {matchData.project_metadata.required_skills.map(s => (
-                        <span key={s} className="text-[10px] font-bold text-slate-600 bg-slate-200 px-2 py-0.5 rounded">{s}</span>
-                    ))}
-                    {matchData.project_metadata.preferred_technologies.map(s => (
-                        <span key={s} className="text-[10px] font-medium text-slate-500 bg-white border px-2 py-0.5 rounded">{s}</span>
-                    ))}
-                </div>
-            </div>
-
-            <div className="p-4 bg-gradient-to-r from-blue-50 to-violet-50 border border-blue-100 rounded-lg text-sm text-blue-800 flex items-center justify-between">
-                <div className="flex items-center">
-                    <Sparkles className="w-4 h-4 mr-2 text-converge-violet" />
-                    <span><strong>AI Analysis Complete:</strong> Found {matchData.count} candidates from {matchData.stats.total_resumes} resumes.</span>
-                </div>
-                <div className="text-xs font-mono opacity-70">Alpha: {matchData.alpha}</div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4">
-                {matchData.matches.map((match, idx) => {
-                    // Check if request already sent
-                    const isRequestSent = sentRequests?.has(match.resume_id);
-                    const ratingValue = getRatingValue(match.ratings);
-
-                    return (
-                        <div 
-                            key={match.resume_id} 
-                            onClick={() => onSelectCandidate(match.resume_id)}
-                            className="bg-white border border-gray-100 p-6 rounded-xl shadow-sm hover:shadow-md hover:border-converge-blue/50 cursor-pointer transition-all flex flex-col md:flex-row gap-6 items-start relative overflow-hidden group"
-                        >
-                            {idx === 0 && <div className="absolute top-0 right-0 bg-amber-400 text-amber-900 text-[10px] font-bold px-3 py-1 rounded-bl-lg z-10">TOP MATCH</div>}
-                            
-                            {/* Left: Avatar & Score */}
-                            <div className="flex md:flex-col items-center gap-4 md:w-32 shrink-0">
-                                <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 font-bold text-xl border-4 border-slate-50 shadow-inner group-hover:scale-105 transition-transform">
-                                    {match.profile.name.substring(0,1)}
-                                </div>
-                                <div className="text-center">
-                                    <div className="text-2xl font-bold text-converge-blue">{(match.final_score * 100).toFixed(1)}%</div>
-                                    <div className="text-[10px] text-slate-400 uppercase tracking-wide font-bold">Match Score</div>
-                                </div>
-                                
-                                {/* NEW: Rating Display */}
-                                {ratingValue !== null && ratingValue > 0 && (
-                                    <div className="flex items-center justify-center gap-1 bg-amber-50 px-2 py-1 rounded-full border border-amber-100 mt-1 shadow-sm">
-                                        <Star className="w-3 h-3 text-amber-500 fill-amber-500" />
-                                        <span className="text-xs font-bold text-amber-700">{ratingValue.toFixed(1)}</span>
-                                    </div>
-                                )}
-                            </div>
-                            
-                            {/* Right: Details */}
-                            <div className="flex-1 w-full">
-                                <div className="flex justify-between items-start mb-2">
-                                    <div>
-                                        <h3 className="font-bold text-slate-900 text-lg group-hover:text-converge-blue transition-colors">{match.profile.name}</h3>
-                                        <div className="flex items-center gap-2 text-sm text-slate-500">
-                                            <span className="bg-slate-100 px-2 py-0.5 rounded text-xs font-mono">Year {match.profile.year}</span>
-                                            {match.profile.availability && (
-                                                <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${
-                                                    match.profile.availability.toLowerCase() === 'high' ? 'bg-emerald-100 text-emerald-700' :
-                                                    match.profile.availability.toLowerCase() === 'medium' ? 'bg-amber-100 text-amber-700' :
-                                                    'bg-slate-100 text-slate-500'
-                                                }`}>
-                                                    {match.profile.availability} Availability
-                                                </span>
-                                            )}
-                                        </div>
-                                    </div>
-                                    <button className="p-2 rounded-full bg-slate-50 hover:bg-slate-100 text-slate-400 hover:text-converge-blue transition-colors">
-                                        <ExternalLink className="w-4 h-4" />
-                                    </button>
-                                </div>
-
-                                {/* Scoring Breakdown */}
-                                <div className="grid grid-cols-2 gap-4 mt-4 p-4 bg-slate-50 rounded-lg border border-slate-100">
-                                    <div>
-                                        <div className="text-[10px] text-slate-400 uppercase font-bold mb-1">Capability (Layer 1)</div>
-                                        <div className="flex items-end gap-2">
-                                            <div className="text-sm font-bold text-slate-700">{(match.layer1_capability.capability_score * 100).toFixed(0)}/100</div>
-                                            <div className="h-1.5 flex-1 bg-gray-200 rounded-full mb-1.5 overflow-hidden">
-                                                <div className="h-full bg-converge-blue" style={{width: `${match.layer1_capability.capability_score * 100}%`}}></div>
-                                            </div>
-                                        </div>
-                                        <div className="text-[10px] text-slate-400 mt-1">
-                                            Skills: {(match.layer1_capability.s_skills * 100).toFixed(0)}% • Semantic: {(match.layer1_capability.s_semantic * 100).toFixed(0)}%
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <div className="text-[10px] text-slate-400 uppercase font-bold mb-1">Trust (Layer 2)</div>
-                                        <div className="flex items-end gap-2">
-                                            <div className="text-sm font-bold text-slate-700">{(match.layer2_trust.trust_score * 100).toFixed(0)}/100</div>
-                                            <div className="h-1.5 flex-1 bg-gray-200 rounded-full mb-1.5 overflow-hidden">
-                                                <div className="h-full bg-converge-violet" style={{width: `${match.layer2_trust.trust_score * 100}%`}}></div>
-                                            </div>
-                                        </div>
-                                        <div className="text-[10px] text-slate-400 mt-1">
-                                            Reliability: {(match.layer2_trust.s_reliability * 100).toFixed(0)}%
-                                        </div>
-                                    </div>
-                                </div>
-                                
-                                {/* ACTION BUTTONS */}
-                                <div className="mt-4 flex justify-end pt-2 border-t border-gray-50 gap-2">
-                                    {/* Download Resume Button - NEW */}
-                                    <button 
-                                        onClick={(e) => handleDownloadResume(e, match.resume_id)}
-                                        className="flex items-center gap-2 px-4 py-2 bg-white text-slate-600 font-medium text-xs font-bold uppercase tracking-wider rounded-lg transition-colors border border-gray-200 hover:border-converge-blue hover:text-converge-blue"
-                                        title="Download Resume"
-                                    >
-                                        <Download className="w-3 h-3" /> Resume
-                                    </button>
-
-                                    {/* Add Teammate Button */}
-                                    {onAddTeammate && (
-                                        <button 
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                if (!isRequestSent) {
-                                                    onAddTeammate(match.resume_id);
-                                                }
-                                            }}
-                                            disabled={isRequestSent}
-                                            className={`flex items-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-colors border ${
-                                                isRequestSent 
-                                                ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
-                                                : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-700 border-emerald-200'
-                                            }`}
-                                        >
-                                            {isRequestSent ? (
-                                                <>
-                                                    <Clock className="w-3 h-3" /> Request Sent
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <Plus className="w-3 h-3" /> Add Teammate
-                                                </>
-                                            )}
-                                        </button>
-                                    )}
-                                    
-                                    {/* Contact Button */}
-                                    <button 
-                                        onClick={(e) => {
-                                            e.stopPropagation(); // Prevent opening detail view
-                                            alert("Contact feature is coming soon!");
-                                        }}
-                                        className="flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold uppercase tracking-wider rounded-lg transition-colors border border-slate-200"
-                                    >
-                                        <Mail className="w-3 h-3" /> Contact Me
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    );
-                })}
-            </div>
-        </div>
-    );
-}
-
-/**
- * ============================================================================
- * TAB 2: MY PROJECTS TAB
- * ============================================================================
- */
-interface MyProjectsTabProps {
-  projects?: Opportunity[];
-  loading?: boolean;
-  onRefresh?: () => void;
-  currentUser?: ParsedProfile | null;
-}
-
-export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading, onRefresh, currentUser }) => {
-  const [selectedProject, setSelectedProject] = useState<Opportunity | null>(null);
-  const [ratingProject, setRatingProject] = useState<Opportunity | null>(null); // New State to track rating context independently
-  const [projectDetails, setProjectDetails] = useState<Opportunity | null>(null);
-  const [matchData, setMatchData] = useState<MLMatchResponse | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [selectedTeammateId, setSelectedTeammateId] = useState<string | number | null>(null);
-  const [isCompleting, setIsCompleting] = useState(false);
-  
-  // State for Mark Completed Flow
-  const [confirmingCompletion, setConfirmingCompletion] = useState<string | null>(null); // project id
-  const [showRatingList, setShowRatingList] = useState(false);
-  const [ratingTeammate, setRatingTeammate] = useState<Teammate | null>(null);
-  
-  // State to track requests sent in the current session
-  const [sentRequests, setSentRequests] = useState<Set<number>>(new Set());
-
-  // When a project is selected (View Detail) OR marked for rating (Rating Overlay), fetch details
-  useEffect(() => {
-    const targetProject = selectedProject || ratingProject;
-    
-    if (targetProject) {
-        setDetailLoading(true);
-        // Clean up data only if we are fully switching context, 
-        // but for rating overlay over list, we don't want to nuke the list.
-        // We just fetch data.
-        
-        // Always fetch project details (needed for both views)
-        const promises: Promise<any>[] = [getProjectDetails(targetProject.id)];
-        
-        // Only fetch AI matches if we are in the Detailed View
-        if (selectedProject) {
-             promises.push(getTeammateMatches(targetProject.id));
-             // Also reset matchData when entering detail view
-             setMatchData(null);
-        } else {
-             // If rating, we don't strictly need matches, so we skip to save bandwidth/ML calls
-        }
-        
-        Promise.all(promises).then((results) => {
-            const details = results[0];
-            const matches = results[1] as MLMatchResponse | undefined;
-
-            setProjectDetails(details);
-            if (matches) setMatchData(matches);
-            
-            // --- AUTO-HEAL: USER ID RECOVERY ---
-            if (currentUser && currentUser.email && (!currentUser.id || !localStorage.getItem('userId'))) {
-                const meInProject = details.teammates?.find((t: any) => t.email === currentUser.email);
-                if (meInProject && meInProject.id) {
-                    console.log("[Auto-Heal] Recovered missing User ID from project data:", meInProject.id);
-                    localStorage.setItem('userId', meInProject.id.toString());
-                    currentUser.id = meInProject.id;
-                }
-            }
-        }).catch(err => {
-            console.error("Failed to load project data", err);
-        }).finally(() => {
-            setDetailLoading(false);
-        });
-    }
-  }, [selectedProject, ratingProject, currentUser]);
-
-  const handleAddTeammate = async (candidateId: number) => {
-      if (!selectedProject) return;
-      // 1. Fetch user email via ID
-      try {
-          const profile = await getUserProfileById(candidateId);
-          if (profile && profile.email) {
-              await addTeammate(selectedProject.id, profile.email);
-              // Update local state to mark this ID as requested
-              setSentRequests(prev => new Set(prev).add(candidateId));
-              alert(`Invitation sent to ${profile.fullName || profile.name || 'Member'}. They must accept before joining the team.`);
-          } else {
-              alert("Could not retrieve candidate email.");
-          }
-      } catch (e: any) {
-          console.error(e);
-          alert("Failed to send invite.");
-      }
-  };
-
-  // --- Mark Completed Flow ---
-
-  const handleMarkCompletedClick = (projectId: string) => {
-      setConfirmingCompletion(projectId);
-  };
-
-  const handleConfirmCompletion = (project: Opportunity) => {
-      setConfirmingCompletion(null);
-      // Open Teammate List for Rating
-      // FIX: Set ratingProject instead of selectedProject to prevent navigating to Detail Page
-      setRatingProject(project); 
-      setShowRatingList(true);
-  };
-
-  const handleCloseRating = () => {
-      setShowRatingList(false);
-      setRatingProject(null);
-      setRatingTeammate(null);
-      setIsCompleting(false);
-  }
-
-  const handleFinalizeProject = async () => {
-    if (!ratingProject) return;
-    
-    if (!confirm("Are you sure you want to finish this project? It will be removed from your dashboard.")) {
-        return;
-    }
-
-    setIsCompleting(true);
-    try {
-        await completeProject(ratingProject.id);
-        alert("Project completed and removed successfully.");
-        // Close modal
-        handleCloseRating();
-        // Refresh project list in dashboard
-        if (onRefresh) onRefresh();
-    } catch (e) {
-        console.error(e);
-        alert("Failed to complete project. Please try again.");
-    } finally {
-        setIsCompleting(false);
-    }
-  };
-
-  // Explicit handlers for navigation to reset rating state
-  const handleBackToFeed = () => {
-      setSelectedProject(null);
-      handleCloseRating();
-  };
-
-  const handleProjectClick = (project: Opportunity) => {
-      setSelectedProject(project);
-      handleCloseRating();
-  }
-
-  // --- Render Functions ---
-
-  // View 3: Teammate Detail (Drill Down) - Highest Priority Full Screen View
-  if (selectedTeammateId) {
-      return (
-          <TeammateDetailView 
-             userId={selectedTeammateId} 
-             onBack={() => setSelectedTeammateId(null)}
-          />
-      );
-  }
-
-  // View 2: Detailed Project View - Full Screen View
-  if (selectedProject) {
-      return (
-        <div className="space-y-6">
-            <button 
-                onClick={handleBackToFeed}
-                className="flex items-center text-sm font-medium text-slate-500 hover:text-converge-blue transition-colors mb-4"
-            >
-                <ArrowLeft className="w-4 h-4 mr-2" /> Back to My Projects
-            </button>
-
-            <div className="flex items-center justify-between">
-                <h2 className="text-2xl font-display font-bold text-slate-900">Project Insights</h2>
-            </div>
-            
-            {/* CURRENT TEAM SECTION */}
-            <div className="bg-slate-50 rounded-xl border border-slate-200 p-6">
-                <h3 className="text-sm font-bold text-slate-500 uppercase tracking-wider mb-4 flex items-center gap-2">
-                    <Users className="w-4 h-4" /> Current Team
-                </h3>
-                {detailLoading ? (
-                    <div className="text-sm text-slate-400">Loading team...</div>
-                ) : projectDetails && projectDetails.teammates && projectDetails.teammates.length > 0 ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                        {projectDetails.teammates.map((member, idx) => (
-                            <div 
-                                key={idx} 
-                                onClick={() => member.id && setSelectedTeammateId(member.id)}
-                                className={`bg-white p-3 rounded-lg border border-gray-200 flex items-center gap-3 transition-all ${member.id ? 'cursor-pointer hover:border-converge-blue hover:shadow-sm' : ''}`}
-                            >
-                                <div className="w-8 h-8 rounded-full bg-converge-blue text-white flex items-center justify-center text-xs font-bold">
-                                    {member.fullName ? member.fullName.substring(0,1) : "U"}
-                                </div>
-                                <div className="min-w-0 overflow-hidden">
-                                    <p className="text-sm font-bold text-slate-800 truncate">{member.fullName}</p>
-                                    <p className="text-xs text-slate-500 truncate">{member.email}</p>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                ) : (
-                    <div className="text-sm text-slate-400 italic">No teammates added yet. Select candidates below.</div>
-                )}
-            </div>
-
-            {detailLoading ? (
-                <div className="flex flex-col items-center justify-center py-20 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-                    <Loader2 className="w-8 h-8 animate-spin text-converge-violet mb-4" />
-                    <p className="text-slate-500 font-medium">Querying ML Model...</p>
-                    <p className="text-xs text-slate-400">Fetching embeddings and calculating capability scores</p>
-                </div>
-            ) : matchData ? (
-                <>
-                    <h3 className="text-lg font-bold text-slate-800 mt-4">Recommended Candidates</h3>
-                    <MatchResultsView 
-                       matchData={matchData} 
-                       onSelectCandidate={(id) => setSelectedTeammateId(id)}
-                       onAddTeammate={handleAddTeammate}
-                       sentRequests={sentRequests}
-                    />
-                </>
-            ) : (
-                <div className="p-8 text-center text-red-500 bg-red-50 rounded-xl">
-                    <AlertCircle className="w-8 h-8 mx-auto mb-2" />
-                    Failed to load analysis data. The ML service might be offline.
-                </div>
-            )}
-        </div>
-      );
-  }
-
-  // View 1: List View (Default)
-  // Logic: Show the Project Feed, and if Rating is active, show the Rating Overlays ON TOP.
-  return (
-    <>
-        {/* Rating View Modal (View 4) */}
-        {ratingTeammate && ratingProject && currentUser && (
-             <RatingView 
-                teammate={ratingTeammate} 
-                projectId={ratingProject.id}
-                raterId={currentUser.resume_id || currentUser.resumeId || currentUser.id || localStorage.getItem('userId') || 0} 
-                onClose={() => setRatingTeammate(null)} 
-             />
-        )}
-
-        {/* Teammate Selection List Modal (View 3b) */}
-        {showRatingList && (
-             <div className="fixed inset-0 z-40 bg-slate-900/50 flex items-center justify-center p-4 backdrop-blur-sm">
-                {(detailLoading || !projectDetails) ? (
-                    <div className="bg-white p-4 rounded-xl flex items-center gap-3 shadow-xl">
-                        <Loader2 className="w-6 h-6 animate-spin text-converge-blue" />
-                        <span className="font-medium text-slate-700">Loading Team Data...</span>
-                    </div>
-                ) : (
-                    <div className="bg-white rounded-xl max-w-2xl w-full p-6 animate-in fade-in zoom-in-95 shadow-2xl relative">
-                        <div className="flex justify-between items-start mb-6">
-                            <div>
-                                <h2 className="text-xl font-bold text-slate-900">Project Completed!</h2>
-                                <p className="text-slate-500">Please rate your teammates to finalize the project closure.</p>
-                            </div>
-                            <button onClick={handleCloseRating} className="p-2 bg-slate-100 rounded-full hover:bg-slate-200 text-slate-500">
-                                <X className="w-4 h-4" />
-                            </button>
-                        </div>
-
-                        {(!projectDetails.teammates || projectDetails.teammates.filter(t => t.email !== currentUser?.email).length === 0) ? (
-                            <div className="text-center py-10 text-slate-400">
-                                <p>No other teammates found to rate.</p>
-                            </div>
-                        ) : (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-                                {projectDetails.teammates
-                                    .filter(t => t.email !== currentUser?.email)
-                                    .map((t, idx) => (
-                                    <div 
-                                        key={idx} 
-                                        onClick={() => setRatingTeammate(t)}
-                                        className="border border-gray-200 rounded-lg p-4 flex items-center gap-4 hover:border-converge-blue hover:shadow-md cursor-pointer transition-all bg-slate-50 hover:bg-white"
-                                    >
-                                        <div className="w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center text-slate-600 font-bold">
-                                            {t.fullName ? t.fullName.substring(0,1) : "?"}
-                                        </div>
-                                        <div>
-                                            <p className="font-bold text-slate-800">{t.fullName}</p>
-                                            <p className="text-xs text-slate-500">{t.email}</p>
-                                            <p className="text-[10px] text-converge-blue mt-1 font-semibold uppercase tracking-wider">Click to Rate</p>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-
-                        <div className="pt-4 border-t border-gray-100 flex justify-end gap-3">
-                             <button 
-                                onClick={handleCloseRating} 
-                                className="px-4 py-2 text-slate-500 hover:text-slate-700 font-medium text-sm"
-                             >
-                                Cancel
-                             </button>
-                             <button 
-                                onClick={handleFinalizeProject}
-                                disabled={isCompleting}
-                                className="px-5 py-2 bg-slate-900 text-white rounded-lg hover:bg-slate-800 font-bold text-sm shadow-md transition-all flex items-center gap-2"
-                             >
-                                {isCompleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
-                                Finish & Remove Project
-                             </button>
-                        </div>
-                    </div>
-                )}
-            </div>
-        )}
-
-        <ProjectFeed 
-            title="My Projects"
-            fetchFunction={getMyProjects} 
-            emptyMessage="You haven't posted any projects yet."
-            emptySubMessage="Use the 'Post Opportunity' tab to launch your first project."
-            onItemClick={handleProjectClick}
-            externalData={projects}
-            externalLoading={loading}
-            onExternalRefresh={onRefresh}
-            renderActions={(item) => {
-                // Check ownership: compare item.ownerEmail with currentUser.email
-                const isOwner = currentUser?.email && item.ownerEmail && (item.ownerEmail === currentUser.email);
-                
-                if (!isOwner) return null;
-
-                if (confirmingCompletion === item.id) {
-                    return (
-                        <div className="flex items-center gap-2 animate-in slide-in-from-right-2">
-                             <button 
-                                onClick={(e) => { e.stopPropagation(); setConfirmingCompletion(null); }}
-                                className="px-3 py-1 bg-slate-100 text-slate-600 rounded text-xs font-bold hover:bg-slate-200"
-                            >
-                                Cancel
-                            </button>
-                            <button 
-                                onClick={(e) => { e.stopPropagation(); handleConfirmCompletion(item); }}
-                                className="px-3 py-1 bg-red-500 text-white rounded text-xs font-bold hover:bg-red-600 flex items-center gap-1 shadow-md"
-                            >
-                                <AlertTriangle className="w-3 h-3" /> Confirm?
-                            </button>
-                        </div>
-                    );
-                }
-
-                return (
-                    <button 
-                        onClick={(e) => { e.stopPropagation(); handleMarkCompletedClick(item.id); }}
-                        className="px-3 py-1 bg-emerald-100 text-emerald-700 border border-emerald-200 rounded text-[10px] font-bold uppercase tracking-wider hover:bg-emerald-200 transition-colors flex items-center gap-1"
-                    >
-                        <Check className="w-3 h-3" /> Mark Completed
-                    </button>
-                );
-            }}
-        />
-    </>
-  );
-};
-
-/**
- * ============================================================================
- * TAB 3: EXPLORE TAB
- * ============================================================================
- */
-export const ExploreTab: React.FC = () => {
-  return (
-    <ProjectFeed 
-      title="Global Explore"
-      fetchFunction={getExploreProjects}
-      emptyMessage="No public projects found."
-      emptySubMessage="Check back later for new opportunities."
-    />
-  );
-};
-
-/**
- * ============================================================================
- * TAB 4: INBOX (TEAMMATE REQUESTS)
- * ============================================================================
- */
-interface TeammateRequestsTabProps {
-    onProjectUpdate?: () => void;
-}
-
-export const TeammateRequestsTab: React.FC<TeammateRequestsTabProps> = ({ onProjectUpdate }) => {
-    const [requests, setRequests] = useState<TeammateRequest[]>([]);
-    const [loading, setLoading] = useState(true);
-
-    const fetchRequests = () => {
-        setLoading(true);
-        getTeammateRequests()
-            .then(data => setRequests(data))
-            .catch(err => console.error(err))
-            .finally(() => setLoading(false));
-    };
-
-    useEffect(() => {
-        fetchRequests();
-    }, []);
-
-    const handleAccept = async (reqId: number) => {
-        try {
-            await acceptTeammateRequest(reqId);
-            fetchRequests();
-            if (onProjectUpdate) onProjectUpdate();
-        } catch (e) {
-            console.error(e);
-            alert("Failed to accept request.");
-        }
-    };
-
-    if (loading) return <div className="flex justify-center p-10"><Loader2 className="animate-spin text-converge-blue" /></div>;
-
-    if (requests.length === 0) {
-        return (
-             <div className="flex flex-col items-center justify-center py-20 text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-               <Inbox className="w-12 h-12 mb-3 opacity-50" />
-               <p className="font-medium">No Pending Requests</p>
-               <p className="text-xs">Invitations to join projects will appear here.</p>
-           </div>
-        );
-    }
-
-    return (
-        <div className="space-y-4">
-             <div className="flex items-center gap-2 mb-4">
-                <Inbox className="w-5 h-5 text-slate-700" />
-                <h2 className="text-xl font-display font-bold text-slate-900">Incoming Requests</h2>
-             </div>
-             {requests.map(req => (
-                 <div key={req.requestId} className="bg-white p-5 rounded-xl border border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between shadow-sm gap-4 hover:border-converge-blue/50 transition-colors">
-                     <div>
-                         <div className="flex items-center gap-2 mb-1">
-                             <span className="bg-blue-50 text-blue-700 text-[10px] font-bold px-2 py-0.5 rounded border border-blue-100 uppercase tracking-wide">Invitation</span>
-                             <span className="text-xs text-slate-400">{new Date(req.createdAt).toLocaleDateString()}</span>
+        <div className="grid grid-cols-1 gap-4">
+            {matchData.matches.map((match) => (
+                <div key={match.resume_id} className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 hover:border-converge-blue/50 transition-colors">
+                    <div className="flex items-center gap-4">
+                         <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 font-bold text-lg">
+                            {match.profile.name ? match.profile.name.charAt(0) : 'U'}
                          </div>
-                         <p className="font-bold text-slate-800 text-lg">{req.projectTitle}</p>
-                         <p className="text-sm text-slate-500 flex items-center gap-1">
-                            From: <span className="font-semibold text-slate-700">{req.requesterEmail}</span>
-                         </p>
-                     </div>
-                     <div className="flex gap-3">
-                         <button className="px-4 py-2 bg-slate-100 text-slate-600 text-sm font-bold rounded-lg hover:bg-slate-200 transition-colors">Ignore</button>
-                         <button 
-                            onClick={() => handleAccept(req.requestId)}
-                            className="px-4 py-2 bg-converge-blue text-white text-sm font-bold rounded-lg hover:bg-blue-600 shadow-md shadow-blue-500/20 transition-all flex items-center gap-2"
-                        >
-                            <Check className="w-4 h-4" /> Accept
-                        </button>
-                     </div>
-                 </div>
-             ))}
+                         <div>
+                            <h4 className="font-bold text-slate-900">{match.profile.name || "Unknown User"}</h4>
+                             <div className="flex items-center gap-2 text-xs text-slate-500">
+                                <span>{match.profile.year} Year</span>
+                                <span>•</span>
+                                <span className={match.profile.availability === 'Available' ? 'text-emerald-600 font-semibold' : ''}>
+                                    {match.profile.availability}
+                                </span>
+                             </div>
+                         </div>
+                    </div>
+                    
+                    <div className="flex items-center gap-4 w-full sm:w-auto">
+                        <div className="flex flex-col items-end">
+                            <span className="text-xs font-bold uppercase text-slate-400">Match Score</span>
+                            <span className="text-lg font-mono font-bold text-converge-blue">{Math.round(match.final_score * 100)}%</span>
+                        </div>
+                        <div className="flex gap-2">
+                             <button 
+                                onClick={() => onSelectCandidate(match.resume_id)}
+                                className="p-2 text-slate-400 hover:text-converge-blue hover:bg-slate-50 rounded-lg transition-colors"
+                                title="View Profile"
+                             >
+                                <ExternalLink className="w-5 h-5" />
+                             </button>
+                             <button 
+                                onClick={() => onAddTeammate(match.resume_id)}
+                                disabled={sentRequests.has(match.resume_id)}
+                                className={`px-4 py-2 rounded-lg font-bold text-sm flex items-center gap-2 transition-colors ${
+                                    sentRequests.has(match.resume_id) 
+                                    ? 'bg-emerald-50 text-emerald-600 cursor-default'
+                                    : 'bg-slate-900 text-white hover:bg-slate-800'
+                                }`}
+                             >
+                                {sentRequests.has(match.resume_id) ? (
+                                    <> <Check className="w-4 h-4" /> Sent </>
+                                ) : (
+                                    <> <Plus className="w-4 h-4" /> Invite </>
+                                )}
+                             </button>
+                        </div>
+                    </div>
+                </div>
+            ))}
         </div>
     );
 };
@@ -1249,6 +649,8 @@ export const TeammateRequestsTab: React.FC<TeammateRequestsTabProps> = ({ onProj
  */
 export const UploadResumeTab: React.FC = () => {
     const [uploading, setUploading] = useState(false);
+    const [progress, setProgress] = useState(0);
+    const [statusText, setStatusText] = useState("");
 
     const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -1260,15 +662,48 @@ export const UploadResumeTab: React.FC = () => {
         }
 
         setUploading(true);
+        setProgress(0);
+        
+        // Progress Simulation
+        const steps = [
+            "Reading file...",
+            "Encoding to Base64...",
+            "Initiating secure handshake...",
+            "Transmitting payload...",
+            "Updating graph embeddings...",
+            "Re-indexing skills...",
+            "Cleaning up..."
+        ];
+        
+        let stepIndex = 0;
+        setStatusText(steps[0]);
+
+        const interval = setInterval(() => {
+            setProgress(prev => {
+                if (prev >= 90) return prev;
+                return prev + Math.random() * 10;
+            });
+            stepIndex = (stepIndex + 1) % steps.length;
+            setStatusText(steps[stepIndex]);
+        }, 500);
+
         try {
             const base64 = await fileToBase64(file);
             await uploadUserResume(base64);
+            
+            setProgress(100);
+            setStatusText("Upload Complete");
             alert("Resume updated successfully!");
         } catch (err) {
             console.error(err);
             alert("Failed to upload resume. Please try again.");
         } finally {
-            setUploading(false);
+            clearInterval(interval);
+            setTimeout(() => {
+                setUploading(false);
+                setProgress(0);
+                setStatusText("");
+            }, 1000);
         }
     };
 
@@ -1277,25 +712,43 @@ export const UploadResumeTab: React.FC = () => {
             <div className="text-left mb-6">
                 <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
                     <UploadCloud className="w-5 h-5 text-converge-blue" />
-                    Update Profile Node
+                    Update Resume
                 </h2>
                 <p className="text-sm text-slate-500">Refresh your neural embeddings by uploading a new resume.</p>
             </div>
             
-            <div className="bg-slate-50 border-2 border-dashed border-slate-200 rounded-xl p-8 flex flex-col items-center justify-center text-center group hover:bg-slate-100 hover:border-converge-blue transition-all relative">
-                <div className="bg-white p-3 rounded-full shadow-sm mb-3 group-hover:scale-110 transition-transform">
-                    {uploading ? (
-                        <Loader2 className="w-6 h-6 text-converge-blue animate-spin" />
-                    ) : (
-                        <FileText className="w-6 h-6 text-converge-blue" />
-                    )}
-                </div>
-                <h3 className="text-base font-bold text-slate-700 mb-1">
-                    {uploading ? 'Uploading...' : 'Upload PDF Resume'}
-                </h3>
-                <p className="text-xs text-slate-400 max-w-xs mx-auto mb-4">
-                    Drag and drop, or click to browse. Max 5MB.
-                </p>
+            <div className={`bg-slate-50 border-2 border-dashed border-slate-200 rounded-xl p-8 flex flex-col items-center justify-center text-center group transition-all relative overflow-hidden ${!uploading ? 'hover:bg-slate-100 hover:border-converge-blue' : ''}`}>
+                
+                {uploading ? (
+                    <div className="w-full max-w-sm z-10 py-4">
+                        <div className="flex items-center justify-between text-xs font-bold text-slate-500 mb-2 uppercase tracking-wider">
+                            <span>Processing</span>
+                            <span>{Math.round(progress)}%</span>
+                        </div>
+                        <div className="w-full h-2 bg-gray-200 rounded-full overflow-hidden mb-3">
+                             <div 
+                                className="h-full bg-gradient-to-r from-converge-blue to-converge-violet transition-all duration-300 ease-out"
+                                style={{ width: `${progress}%` }}
+                             ></div>
+                        </div>
+                        <div className="flex items-center justify-center gap-2 text-converge-blue animate-pulse">
+                             <Terminal className="w-3 h-3" />
+                             <span className="text-xs font-mono">{statusText}</span>
+                        </div>
+                    </div>
+                ) : (
+                    <>
+                        <div className="bg-white p-3 rounded-full shadow-sm mb-3 group-hover:scale-110 transition-transform">
+                            <FileText className="w-6 h-6 text-converge-blue" />
+                        </div>
+                        <h3 className="text-base font-bold text-slate-700 mb-1">
+                            Upload PDF Resume
+                        </h3>
+                        <p className="text-xs text-slate-400 max-w-xs mx-auto mb-4">
+                            Drag and drop, or click to browse. Max 5MB.
+                        </p>
+                    </>
+                )}
                 
                 <input 
                     type="file" 
@@ -1305,9 +758,11 @@ export const UploadResumeTab: React.FC = () => {
                     className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                 />
                 
-                <button className="px-4 py-2 bg-slate-900 text-white rounded-lg font-bold text-xs hover:bg-slate-800 transition-colors pointer-events-none">
-                    Select File
-                </button>
+                {!uploading && (
+                    <button className="px-4 py-2 bg-slate-900 text-white rounded-lg font-bold text-xs hover:bg-slate-800 transition-colors pointer-events-none">
+                        Select File
+                    </button>
+                )}
             </div>
             
             <div className="mt-4 flex gap-2 items-start">
@@ -1553,6 +1008,237 @@ export const PostOpportunityTab: React.FC = () => {
         </div>
     );
 }
+
+/**
+ * ============================================================================
+ * TAB: GLOBAL EXPLORE
+ * ============================================================================
+ */
+export const ExploreTab: React.FC = () => {
+  return (
+    <ProjectFeed 
+      title="Global Explore" 
+      fetchFunction={getExploreProjects}
+      emptyMessage="The network is quiet."
+      emptySubMessage="Be the first to post a new opportunity."
+    />
+  );
+};
+
+/**
+ * ============================================================================
+ * TAB: INBOX (TEAMMATE REQUESTS)
+ * ============================================================================
+ */
+interface TeammateRequestsTabProps {
+    onProjectUpdate: () => void;
+}
+
+export const TeammateRequestsTab: React.FC<TeammateRequestsTabProps> = ({ onProjectUpdate }) => {
+    const [requests, setRequests] = useState<TeammateRequest[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    const fetchRequests = () => {
+        setLoading(true);
+        getTeammateRequests()
+            .then(setRequests)
+            .catch(console.error)
+            .finally(() => setLoading(false));
+    };
+
+    useEffect(() => {
+        fetchRequests();
+    }, []);
+
+    const handleAccept = async (requestId: number) => {
+        try {
+            await acceptTeammateRequest(requestId);
+            fetchRequests(); // Refresh list
+            onProjectUpdate(); // Update global projects state
+            alert("Welcome to the team!");
+        } catch (e) {
+            console.error(e);
+            alert("Failed to accept request.");
+        }
+    };
+
+    return (
+        <div className="w-full max-w-4xl mx-auto">
+            <div className="flex items-center justify-between mb-6">
+                <h2 className="text-xl font-display font-bold text-slate-900">Inbox</h2>
+                <button onClick={fetchRequests} className="p-2 text-slate-400 hover:text-converge-blue transition-colors">
+                    <Inbox className="w-5 h-5" />
+                </button>
+            </div>
+            
+            {loading ? (
+                 <div className="flex justify-center py-12"><Loader2 className="w-8 h-8 animate-spin text-converge-blue" /></div>
+            ) : requests.length === 0 ? (
+                <div className="text-center py-12 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-slate-400">
+                    <Inbox className="w-12 h-12 mx-auto mb-3 opacity-20" />
+                    <p>No pending requests.</p>
+                </div>
+            ) : (
+                <div className="space-y-4">
+                    {requests.map(req => (
+                        <div key={req.requestId} className="bg-white border border-gray-200 p-6 rounded-xl shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                            <div>
+                                <div className="flex items-center gap-2 mb-1">
+                                    <span className="text-xs font-bold text-converge-blue bg-blue-50 px-2 py-0.5 rounded border border-blue-100">INVITE</span>
+                                    <span className="text-xs text-slate-400 font-mono">{new Date(req.createdAt).toLocaleDateString()}</span>
+                                </div>
+                                <h3 className="font-bold text-slate-900 text-lg">Project: {req.projectTitle}</h3>
+                                <p className="text-slate-600 text-sm">Invited by <span className="font-semibold text-slate-800">{req.requesterEmail}</span></p>
+                            </div>
+                            <div className="flex gap-3 w-full md:w-auto">
+                                <button className="flex-1 md:flex-none px-4 py-2 border border-slate-200 text-slate-600 font-bold rounded-lg hover:bg-slate-50 transition-colors text-sm">
+                                    Decline
+                                </button>
+                                <button 
+                                    onClick={() => handleAccept(req.requestId)}
+                                    className="flex-1 md:flex-none px-6 py-2 bg-converge-blue text-white font-bold rounded-lg hover:bg-blue-600 transition-colors shadow-lg shadow-blue-500/20 text-sm flex items-center justify-center gap-2"
+                                >
+                                    <Check className="w-4 h-4" /> Accept
+                                </button>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+};
+
+/**
+ * ============================================================================
+ * TAB: MY PROJECTS (WITH DETAILS)
+ * ============================================================================
+ */
+interface MyProjectsTabProps {
+    projects: Opportunity[];
+    loading: boolean;
+    onRefresh: () => void;
+    currentUser: ParsedProfile | null;
+}
+
+export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading, onRefresh, currentUser }) => {
+    const [selectedProject, setSelectedProject] = useState<Opportunity | null>(null);
+    const [viewingTeammate, setViewingTeammate] = useState<Teammate | null>(null);
+    
+    // Refresh details when selectedProject is active, to get updated teammates
+    const refreshSelected = async () => {
+        if(selectedProject) {
+            try {
+                const updated = await getProjectDetails(selectedProject.id);
+                setSelectedProject(updated);
+            } catch(e) { console.error(e); }
+        }
+    }
+
+    const handleComplete = async (projectId: string) => {
+        if(window.confirm("Are you sure? This will archive the project.")) {
+            try {
+                await completeProject(projectId);
+                onRefresh();
+                setSelectedProject(null);
+            } catch(e) { alert("Error completing project"); }
+        }
+    }
+
+    if (viewingTeammate && selectedProject) {
+        return (
+            <RatingView 
+                teammate={viewingTeammate}
+                projectId={selectedProject.id}
+                raterId={currentUser?.id || ''}
+                onClose={() => { setViewingTeammate(null); refreshSelected(); }}
+            />
+        );
+    }
+
+    if (selectedProject) {
+        const isOwner = currentUser && selectedProject.ownerEmail === currentUser.email;
+        
+        return (
+            <div className="animate-in fade-in slide-in-from-right-8">
+                 <button onClick={() => setSelectedProject(null)} className="flex items-center text-sm font-medium text-slate-500 hover:text-converge-blue transition-colors mb-6">
+                    <ArrowLeft className="w-4 h-4 mr-2" /> Back to List
+                </button>
+
+                <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-6">
+                    <div className="p-8 border-b border-gray-100">
+                        <div className="flex justify-between items-start mb-4">
+                            <div>
+                                <h1 className="text-3xl font-display font-bold text-slate-900 mb-2">{selectedProject.title}</h1>
+                                <div className="flex items-center gap-3">
+                                    <span className="text-xs font-bold px-2 py-1 rounded bg-slate-100 text-slate-600">{selectedProject.type}</span>
+                                    <span className="text-xs text-slate-400 font-mono">Created {selectedProject.date}</span>
+                                </div>
+                            </div>
+                            {isOwner && (
+                                <button 
+                                    onClick={() => handleComplete(selectedProject.id)}
+                                    className="px-4 py-2 bg-slate-100 text-slate-600 hover:text-red-600 hover:bg-red-50 text-xs font-bold uppercase tracking-wider rounded-lg transition-colors flex items-center gap-2"
+                                >
+                                    <CheckCircle className="w-4 h-4" /> Mark Complete
+                                </button>
+                            )}
+                        </div>
+                        <p className="text-slate-600 leading-relaxed max-w-4xl">{selectedProject.description}</p>
+                    </div>
+                    
+                    <div className="bg-slate-50 p-6">
+                        <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-4 flex items-center gap-2">
+                            <Users className="w-4 h-4 text-converge-blue" /> Team Roster
+                        </h3>
+                        
+                        <div className="space-y-3">
+                            {selectedProject.teammates && selectedProject.teammates.length > 0 ? (
+                                selectedProject.teammates.map((member: Teammate, idx: number) => (
+                                    <div key={idx} className="bg-white p-4 rounded-lg border border-gray-200 flex justify-between items-center shadow-sm">
+                                        <div className="flex items-center gap-3">
+                                            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-converge-blue to-converge-violet text-white flex items-center justify-center font-bold">
+                                                {member.fullName.charAt(0)}
+                                            </div>
+                                            <div>
+                                                <p className="font-bold text-slate-800 text-sm">{member.fullName}</p>
+                                                <p className="text-xs text-slate-500">{member.email}</p>
+                                            </div>
+                                        </div>
+                                        
+                                        {isOwner && member.email !== currentUser?.email && (
+                                            <button 
+                                                onClick={() => setViewingTeammate(member)}
+                                                className="px-3 py-1.5 text-xs font-bold text-converge-blue hover:bg-blue-50 rounded border border-blue-100 transition-colors flex items-center gap-1"
+                                            >
+                                                <Star className="w-3 h-3" /> Rate
+                                            </button>
+                                        )}
+                                    </div>
+                                ))
+                            ) : (
+                                <p className="text-sm text-slate-400 italic">No teammates have joined yet.</p>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        )
+    }
+
+    return (
+        <ProjectFeed 
+            title="My Projects"
+            externalData={projects}
+            externalLoading={loading}
+            onExternalRefresh={onRefresh}
+            fetchFunction={async () => []} // Dummy
+            emptyMessage="You haven't created any projects."
+            emptySubMessage="Use the 'Post Opportunity' tab to get started."
+            onItemClick={setSelectedProject}
+        />
+    );
+};
 
 /**
  * ============================================================================
