@@ -1,5 +1,3 @@
-
-
 import { ParsedProfile, TeammateMatch, Opportunity, MLMatchResponse, TeammateRequest, RatingSubmission } from '../types';
 
 // ==============================================================================
@@ -634,3 +632,60 @@ export const getExploreProjects = async (): Promise<Opportunity[]> => {
         return [];
     }
 }
+
+/**
+ * ==============================================================================
+ * 7. DOWNLOAD MY RESUME
+ * ==============================================================================
+ * Downloads the current user's resume as a PDF file.
+ */
+export const downloadMyResume = async (): Promise<void> => {
+    const token = localStorage.getItem('token');
+    if (!token) throw new Error("Authentication required.");
+
+    const response = await fetch(`${API_URL}/resume/download`, {
+        method: 'GET',
+        headers: { 'Authorization': `Bearer ${token}` }
+    });
+
+    if (!response.ok) throw new Error("Failed to download resume.");
+
+    // Handle Blob
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = "my_resume.pdf";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+};
+
+/**
+ * ==============================================================================
+ * 7.1 DOWNLOAD USER RESUME
+ * ==============================================================================
+ * Downloads a specific user's resume as a PDF file (e.g. from match list).
+ */
+export const downloadUserResume = async (userId: string | number): Promise<void> => {
+    const token = localStorage.getItem('token');
+    if (!token) throw new Error("Authentication required.");
+
+    const response = await fetch(`${API_URL}/resume/download/${userId}`, {
+        method: 'GET',
+        headers: { 'Authorization': `Bearer ${token}` }
+    });
+
+    if (!response.ok) throw new Error("Failed to download resume.");
+
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `resume_${userId}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+};

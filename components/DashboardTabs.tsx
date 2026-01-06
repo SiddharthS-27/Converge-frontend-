@@ -9,7 +9,21 @@ import {
   Mail, Building2, BookOpen, GraduationCap, Download, Plus,
   Inbox, Check, X, Clock, AlertTriangle, Star, Trash2
 } from 'lucide-react';
-import { getMyProjects, getExploreProjects, createProject, getTeammateMatches, getUserProfileById, addTeammate, getProjectDetails, getTeammateRequests, acceptTeammateRequest, submitTeammateRating, completeProject } from '../services/api.service';
+import { 
+    getMyProjects, 
+    getExploreProjects, 
+    createProject, 
+    getTeammateMatches, 
+    getUserProfileById, 
+    addTeammate, 
+    getProjectDetails, 
+    getTeammateRequests, 
+    acceptTeammateRequest, 
+    submitTeammateRating, 
+    completeProject,
+    downloadMyResume,
+    downloadUserResume
+} from '../services/api.service';
 
 /**
  * ============================================================================
@@ -24,6 +38,14 @@ interface ProfileTabProps {
 }
 
 export const ProfileTab: React.FC<ProfileTabProps> = ({ data, loading, error, onRetry }) => {
+  const handleDownload = async () => {
+      try {
+          await downloadMyResume();
+      } catch (e) {
+          alert("Failed to download resume. It may not exist.");
+      }
+  };
+
   return (
     <div className="bg-converge-bg rounded-xl shadow-lg border border-slate-700 overflow-hidden flex flex-col min-h-[600px] h-full relative">
       <div className="px-6 py-4 border-b border-slate-700 bg-slate-800/50 flex items-center justify-between">
@@ -31,11 +53,19 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({ data, loading, error, on
           <Terminal className="w-4 h-4 mr-2 text-converge-emerald" />
           Profile Entity Data
         </h3>
-        {data && (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-            <User className="w-3 h-3 mr-1" /> Active
-          </span>
-        )}
+        <div className="flex items-center gap-3">
+            <button 
+                onClick={handleDownload}
+                className="flex items-center gap-2 px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold rounded-lg border border-slate-600 transition-all shadow-sm"
+            >
+                <Download className="w-3 h-3" /> Download Resume PDF
+            </button>
+            {data && (
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <User className="w-3 h-3 mr-1" /> Active
+            </span>
+            )}
+        </div>
       </div>
 
       <div className="p-0 flex-grow overflow-hidden relative bg-slate-900/50">
@@ -561,6 +591,15 @@ const MatchResultsView: React.FC<MatchResultsViewProps> = ({ matchData, onSelect
         return null;
     };
 
+    const handleDownloadResume = async (e: React.MouseEvent, id: number) => {
+        e.stopPropagation();
+        try {
+            await downloadUserResume(id);
+        } catch (err) {
+            alert("Could not download resume. File might not exist.");
+        }
+    };
+
     return (
         <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-6 pb-20">
             
@@ -675,6 +714,15 @@ const MatchResultsView: React.FC<MatchResultsViewProps> = ({ matchData, onSelect
                                 
                                 {/* ACTION BUTTONS */}
                                 <div className="mt-4 flex justify-end pt-2 border-t border-gray-50 gap-2">
+                                    {/* Download Resume Button - NEW */}
+                                    <button 
+                                        onClick={(e) => handleDownloadResume(e, match.resume_id)}
+                                        className="flex items-center gap-2 px-4 py-2 bg-white text-slate-600 font-medium text-xs font-bold uppercase tracking-wider rounded-lg transition-colors border border-gray-200 hover:border-converge-blue hover:text-converge-blue"
+                                        title="Download Resume"
+                                    >
+                                        <Download className="w-3 h-3" /> Resume
+                                    </button>
+
                                     {/* Add Teammate Button */}
                                     {onAddTeammate && (
                                         <button 
