@@ -16,7 +16,7 @@ import {
   FileUp,
   CheckCircle
 } from 'lucide-react';
-import { registerUser } from '../services/api.service';
+import { registerUser, fileToBase64 } from '../services/api.service';
 
 // Access global PDF.js library loaded via script tag in index.html
 // This avoids ESM import issues with pdfjs-dist
@@ -54,6 +54,7 @@ export const SignupPage: React.FC<SignupPageProps> = ({ onSignupSuccess, onNavig
   });
   
   const [resumeText, setResumeText] = useState('');
+  const [resumeBase64, setResumeBase64] = useState(''); // NEW: Store raw base64
   const [isLoading, setIsLoading] = useState(false);
   const [isProcessingPdf, setIsProcessingPdf] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -75,6 +76,7 @@ export const SignupPage: React.FC<SignupPageProps> = ({ onSignupSuccess, onNavig
   /**
    * HANDLER: File Upload & Extraction
    * Reads PDF binary -> Extracts Text -> Populates resumeText state
+   * ALSO converts file to Base64 for backend storage.
    */
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -94,9 +96,12 @@ export const SignupPage: React.FC<SignupPageProps> = ({ onSignupSuccess, onNavig
     setError(null);
 
     try {
+      // 1. Convert to Base64 for backend storage
+      const base64String = await fileToBase64(file);
+      setResumeBase64(base64String);
+
+      // 2. Parse Text for Gemini
       const arrayBuffer = await file.arrayBuffer();
-      
-      // Load PDF Document
       const loadingTask = window.pdfjsLib.getDocument({ data: arrayBuffer });
       const pdf = await loadingTask.promise;
       
@@ -114,7 +119,7 @@ export const SignupPage: React.FC<SignupPageProps> = ({ onSignupSuccess, onNavig
       setResumeText(fullText.trim());
       
     } catch (err) {
-      console.error("PDF Extraction failed:", err);
+      console.error("PDF Processing failed:", err);
       setError("Failed to parse PDF content.");
     } finally {
       setIsProcessingPdf(false);
@@ -152,7 +157,7 @@ export const SignupPage: React.FC<SignupPageProps> = ({ onSignupSuccess, onNavig
     }
 
     try {
-      // Call API Service (Sends as JSON)
+      // Call API Service (Sends as JSON with Base64 PDF)
       await registerUser(
         formData.fullName, 
         formData.email, 
@@ -161,7 +166,8 @@ export const SignupPage: React.FC<SignupPageProps> = ({ onSignupSuccess, onNavig
         formData.institution,
         formData.department,
         formData.year,
-        formData.availability
+        formData.availability,
+        resumeBase64 // Pass the base64 string
       );
       onSignupSuccess();
     } catch (err: any) {
@@ -460,7 +466,6 @@ export const SignupPage: React.FC<SignupPageProps> = ({ onSignupSuccess, onNavig
                       )}
                     </label>
                  </div>
-                 {/* Text Area Removed as per user request */}
               </div>
             </div>
 

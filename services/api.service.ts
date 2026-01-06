@@ -14,6 +14,24 @@ const ML_MATCH_URL = `${ML_BACKEND_BASE}/api/project/match`;
 const ML_RATING_URL = `${ML_BACKEND_BASE}/api/ratings/submit/`;
 
 /**
+ * HELPER: Convert File to Base64 String (Raw)
+ * Removes the "data:application/pdf;base64," prefix for backend compatibility.
+ */
+export const fileToBase64 = (file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = () => {
+            const result = reader.result as string;
+            // Split to get only the base64 data
+            const base64 = result.split(',')[1];
+            resolve(base64);
+        };
+        reader.onerror = error => reject(error);
+    });
+};
+
+/**
  * Helper: Maps Backend JSON to Frontend Opportunity Interface
  */
 const mapToFrontendOpportunity = (item: any): Opportunity => {
@@ -163,7 +181,8 @@ export const registerUser = async (
   institution: string,
   department: string,
   year: string,
-  availability: string
+  availability: string,
+  resumePdfBase64: string // New Parameter for PDF
 ): Promise<boolean> => {
   console.log(`[Auth Service] Registering user ${email}...`);
 
@@ -173,6 +192,7 @@ export const registerUser = async (
       email,
       password,
       resumeText,
+      resumePdf: resumePdfBase64, // Send as JSON Base64
       institution,
       department,
       year,
@@ -688,4 +708,38 @@ export const downloadUserResume = async (userId: string | number): Promise<void>
     a.click();
     a.remove();
     window.URL.revokeObjectURL(url);
+};
+
+/**
+ * ==============================================================================
+ * 8. UPLOAD USER RESUME
+ * ==============================================================================
+ * Uploads a PDF file to update the user's resume.
+ * Expects a POST to /api/resume/upload with JSON { resumePdf: base64 }
+ */
+export const uploadUserResume = async (resumeBase64: string): Promise<boolean> => {
+    const token = localStorage.getItem('token');
+    if (!token) throw new Error("Authentication required.");
+
+    try {
+        const response = await fetch(`${API_URL}/resume/upload`, {
+            method: 'POST',
+            headers: { 
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ resumePdf: resumeBase64 })
+        });
+
+        if (!response.ok) {
+            const err = await response.text();
+            throw new Error(err || "Failed to upload resume.");
+        }
+        
+        console.log("[Upload Service] Resume uploaded successfully.");
+        return true;
+    } catch (error) {
+        console.error("Resume Upload Failed:", error);
+        throw error;
+    }
 };
