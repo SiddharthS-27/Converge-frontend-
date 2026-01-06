@@ -28,6 +28,13 @@ import {
     fileToBase64
 } from '../services/api.service';
 
+// Access global PDF.js library
+declare global {
+  interface Window {
+    pdfjsLib: any;
+  }
+}
+
 /**
  * ============================================================================
  * TAB 1: PROFILE TAB
@@ -652,6 +659,12 @@ export const UploadResumeTab: React.FC = () => {
     const [progress, setProgress] = useState(0);
     const [statusText, setStatusText] = useState("");
 
+    useEffect(() => {
+        if (window.pdfjsLib) {
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+    }, []);
+
     const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -663,42 +676,53 @@ export const UploadResumeTab: React.FC = () => {
 
         setUploading(true);
         setProgress(0);
+        setStatusText("Initializing file stream...");
         
         // Progress Simulation
-        const steps = [
-            "Reading file...",
-            "Encoding to Base64...",
-            "Initiating secure handshake...",
-            "Transmitting payload...",
-            "Updating graph embeddings...",
-            "Re-indexing skills...",
-            "Cleaning up..."
-        ];
-        
-        let stepIndex = 0;
-        setStatusText(steps[0]);
-
-        const interval = setInterval(() => {
+        const progressInterval = setInterval(() => {
             setProgress(prev => {
                 if (prev >= 90) return prev;
-                return prev + Math.random() * 10;
+                return prev + Math.random() * 5;
             });
-            stepIndex = (stepIndex + 1) % steps.length;
-            setStatusText(steps[stepIndex]);
         }, 500);
 
         try {
+            // 1. Convert File to Base64
+            setStatusText("Encoding binary data...");
             const base64 = await fileToBase64(file);
-            await uploadUserResume(base64);
+            
+            // 2. Extract Text using PDF.js
+            setStatusText("Extracting semantic text layers...");
+            let fullText = '';
+            
+            if (window.pdfjsLib) {
+                 const arrayBuffer = await file.arrayBuffer();
+                 const loadingTask = window.pdfjsLib.getDocument({ data: arrayBuffer });
+                 const pdf = await loadingTask.promise;
+                 
+                 for (let i = 1; i <= pdf.numPages; i++) {
+                    const page = await pdf.getPage(i);
+                    const textContent = await page.getTextContent();
+                    const pageText = textContent.items.map((item: any) => item.str).join(' ');
+                    fullText += pageText + '\n\n';
+                 }
+            } else {
+                console.warn("PDF.js not loaded, skipping text extraction.");
+            }
+
+            // 3. Upload to Backend
+            setStatusText("Transmitting payload to backend...");
+            await uploadUserResume(base64, fullText);
             
             setProgress(100);
-            setStatusText("Upload Complete");
+            setStatusText("Update Complete");
             alert("Resume updated successfully!");
         } catch (err) {
             console.error(err);
             alert("Failed to upload resume. Please try again.");
+            setStatusText("Upload Failed");
         } finally {
-            clearInterval(interval);
+            clearInterval(progressInterval);
             setTimeout(() => {
                 setUploading(false);
                 setProgress(0);
