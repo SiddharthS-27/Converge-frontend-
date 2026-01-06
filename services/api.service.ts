@@ -714,32 +714,29 @@ export const downloadUserResume = async (userId: string | number): Promise<void>
  * ==============================================================================
  * 8. UPLOAD USER RESUME
  * ==============================================================================
- * Uploads extracted text from resume to update the user's profile.
- * Expects a PUT to /api/resume/update with JSON { resumeText: string }
+ * Uploads a PDF file to update the user's resume.
+ * Expects a POST to /api/resume/upload with JSON { resumePdf: base64 }
  */
-export const uploadUserResume = async (resumeText: string): Promise<boolean> => {
+export const uploadUserResume = async (resumeBase64: string): Promise<boolean> => {
     const token = localStorage.getItem('token');
     if (!token) throw new Error("Authentication required.");
 
     try {
-        const response = await fetch(`${API_URL}/resume/update`, {
-            method: 'PUT',
+        const response = await fetch(`${API_URL}/resume/upload`, {
+            method: 'POST',
             headers: { 
                 'Authorization': `Bearer ${token}`,
                 'Content-Type': 'application/json'
             },
-            body: JSON.stringify({ 
-                // ONLY sending extracted text, NO BASE64 PDF
-                resumeText: resumeText
-            })
+            body: JSON.stringify({ resumePdf: resumeBase64 })
         });
 
         if (!response.ok) {
             const err = await response.text();
-            throw new Error(err || "Failed to update resume.");
+            throw new Error(err || "Failed to upload resume.");
         }
         
-        console.log("[Upload Service] Resume updated successfully.");
+        console.log("[Upload Service] Resume uploaded successfully.");
         return true;
     } catch (error) {
         console.error("Resume Upload Failed:", error);
