@@ -120,7 +120,9 @@ const mapToFrontendOpportunity = (item: any): Opportunity => {
         date: dateStr,
         isPublic: (item.visibility === 'PUBLIC') || item.isPublic === true, 
         githubUrl: item.githubRepo || item.githubUrl,
-        teammates: teammates
+        teammates: teammates,
+        // Map backend 'status' (e.g. "COMPLETED", "ACTIVE") to frontend
+        status: item.status || 'ACTIVE' 
     };
 };
 
@@ -473,8 +475,14 @@ export const getTeammateRequests = async (): Promise<TeammateRequest[]> => {
         }
 
         const data = await response.json();
-        // Return raw data, assuming it matches the structure or mapper isn't strictly needed if backend aligns
-        return data;
+        // Backend returns mixed requests now (Join vs Rating)
+        // Ensure mapping handles extra fields if they exist
+        return data.map((req: any) => ({
+            ...req,
+            type: req.type || 'JOIN_REQUEST', // Default for backward compatibility
+            rateeId: req.rateeId,
+            rateeName: req.rateeName
+        }));
     } catch (error) {
         console.error("Get Teammate Requests Failed:", error);
         return [];
@@ -545,7 +553,7 @@ export const submitTeammateRating = async (rating: RatingSubmission): Promise<bo
  * ==============================================================================
  * 4.6. COMPLETE PROJECT
  * ==============================================================================
- * Marks project as completed and deletes it.
+ * Marks project as completed.
  * POST /api/projects/{id}/complete
  */
 export const completeProject = async (projectId: string | number): Promise<boolean> => {
@@ -553,6 +561,7 @@ export const completeProject = async (projectId: string | number): Promise<boole
     if (!token) throw new Error("Authentication required.");
 
     try {
+        // This endpoint should now trigger the backend logic to create 'Rating Requests' for all members
         const response = await fetch(`${API_URL}/projects/${projectId}/complete`, {
             method: 'POST',
             headers: { 'Authorization': `Bearer ${token}` }
@@ -714,29 +723,32 @@ export const downloadUserResume = async (userId: string | number): Promise<void>
  * ==============================================================================
  * 8. UPLOAD USER RESUME
  * ==============================================================================
- * Uploads a PDF file to update the user's resume.
- * Expects a POST to /api/resume/upload with JSON { resumePdf: base64 }
+ * Uploads extracted text from resume to update the user's profile.
+ * Expects a PUT to /api/resume/update with JSON { resumeText: string }
  */
-export const uploadUserResume = async (resumeBase64: string): Promise<boolean> => {
+export const uploadUserResume = async (resumeText: string): Promise<boolean> => {
     const token = localStorage.getItem('token');
     if (!token) throw new Error("Authentication required.");
 
     try {
-        const response = await fetch(`${API_URL}/resume/upload`, {
-            method: 'POST',
+        const response = await fetch(`${API_URL}/resume/update`, {
+            method: 'PUT',
             headers: { 
                 'Authorization': `Bearer ${token}`,
                 'Content-Type': 'application/json'
             },
-            body: JSON.stringify({ resumePdf: resumeBase64 })
+            body: JSON.stringify({ 
+                // ONLY sending extracted text, NO BASE64 PDF
+                resumeText: resumeText
+            })
         });
 
         if (!response.ok) {
             const err = await response.text();
-            throw new Error(err || "Failed to upload resume.");
+            throw new Error(err || "Failed to update resume.");
         }
         
-        console.log("[Upload Service] Resume uploaded successfully.");
+        console.log("[Upload Service] Resume updated successfully.");
         return true;
     } catch (error) {
         console.error("Resume Upload Failed:", error);
