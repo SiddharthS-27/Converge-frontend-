@@ -8,7 +8,7 @@ import {
   FolderGit2, ArrowLeft, BarChart, Users,
   Mail, Building2, BookOpen, GraduationCap, Download, Plus,
   Inbox, Check, X, Clock, AlertTriangle, Star, Trash2,
-  UploadCloud, BadgeCheck, Lock
+  UploadCloud, BadgeCheck, Lock, Briefcase, Zap
 } from 'lucide-react';
 import { 
     getMyProjects, 
@@ -37,7 +37,7 @@ declare global {
 
 /**
  * ============================================================================
- * TAB 1: PROFILE TAB
+ * TAB 1: PROFILE TAB (Restored to Clean UI)
  * ============================================================================
  */
 interface ProfileTabProps {
@@ -48,83 +48,87 @@ interface ProfileTabProps {
 }
 
 export const ProfileTab: React.FC<ProfileTabProps> = ({ data, loading, error, onRetry }) => {
-  const handleDownload = async () => {
-      try {
-          await downloadMyResume();
-      } catch (e) {
-          alert("Failed to download resume. It may not exist.");
-      }
-  };
-
-  return (
-    <div className="space-y-8">
-      {/* 1. DATA TERMINAL */}
-      <div className="bg-converge-bg rounded-xl shadow-lg border border-slate-700 overflow-hidden flex flex-col min-h-[500px] relative">
-        <div className="px-6 py-4 border-b border-slate-700 bg-slate-800/50 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-slate-200 flex items-center uppercase tracking-wider">
-            <Terminal className="w-4 h-4 mr-2 text-converge-emerald" />
-            Profile Entity Data
-          </h3>
-          <div className="flex items-center gap-3">
-              <button 
-                  onClick={handleDownload}
-                  className="flex items-center gap-2 px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold rounded-lg border border-slate-600 transition-all shadow-sm"
-              >
-                  <Download className="w-3 h-3" /> Download Resume PDF
-              </button>
-              {data && (
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                  <User className="w-3 h-3 mr-1" /> Active
-              </span>
-              )}
-          </div>
+    if (loading) return <div className="flex justify-center p-12"><Loader2 className="animate-spin h-8 w-8 text-slate-400" /></div>;
+    if (error) return (
+        <div className="p-6 bg-red-50 rounded-xl border border-red-100 text-red-600 flex flex-col items-center text-center">
+            <AlertCircle className="h-8 w-8 mb-2" />
+            <p className="font-semibold">{error}</p>
+            <button onClick={onRetry} className="mt-4 px-4 py-2 bg-white border border-red-200 rounded-lg text-sm font-medium hover:bg-red-50">Retry</button>
         </div>
+    );
+    if (!data) return null;
 
-        <div className="p-0 flex-grow overflow-hidden relative bg-slate-900/50">
-          {loading ? (
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-500">
-              <Loader2 className="w-8 h-8 animate-spin mb-4 text-converge-blue" />
-              <p className="font-mono text-sm">Fetching Node Data...</p>
+    return (
+        <div className="space-y-6">
+            <div className="flex items-start justify-between">
+                <div>
+                    <h2 className="text-2xl font-bold text-slate-900">{data.fullName || data.name}</h2>
+                    <p className="text-slate-500">{data.email}</p>
+                </div>
+                <button onClick={downloadMyResume} className="flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm font-medium transition-colors">
+                    <Download className="w-4 h-4" /> Download Resume
+                </button>
             </div>
-          ) : error ? (
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-red-400 p-8 text-center">
-              <div className="bg-red-500/10 p-4 rounded-full mb-4 border border-red-500/20">
-                <AlertCircle className="w-8 h-8" />
-              </div>
-              <h4 className="font-medium text-lg text-white mb-2">Connection Error</h4>
-              <p className="text-sm opacity-80 max-w-md mb-6 whitespace-pre-wrap">{error}</p>
-              <button onClick={onRetry} className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg border border-slate-700 text-sm">
-                Retry Connection
-              </button>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="bg-slate-50 p-6 rounded-xl border border-slate-100">
+                    <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <Briefcase className="w-4 h-4 text-converge-blue" /> Academic Info
+                    </h3>
+                    <div className="space-y-3 text-sm">
+                        <div className="flex justify-between border-b border-slate-200/50 pb-2">
+                            <span className="text-slate-500">Institution</span>
+                            <span className="font-medium">{data.institution || 'N/A'}</span>
+                        </div>
+                        <div className="flex justify-between border-b border-slate-200/50 pb-2">
+                            <span className="text-slate-500">Department</span>
+                            <span className="font-medium">{data.department || 'N/A'}</span>
+                        </div>
+                        <div className="flex justify-between border-b border-slate-200/50 pb-2">
+                            <span className="text-slate-500">Year</span>
+                            <span className="font-medium">{data.year || 'N/A'}</span>
+                        </div>
+                        <div className="flex justify-between">
+                            <span className="text-slate-500">Availability</span>
+                            <span className={`font-medium px-2 py-0.5 rounded-full text-xs ${data.availability === 'Available' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}`}>
+                                {data.availability || 'Unknown'}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="bg-slate-50 p-6 rounded-xl border border-slate-100">
+                    <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <Code className="w-4 h-4 text-converge-violet" /> Skills & Stats
+                    </h3>
+                    {data.skills && (
+                        <div className="mb-4">
+                            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Detected Skills</p>
+                            <div className="flex flex-wrap gap-2">
+                                {(Array.isArray(data.skills) ? data.skills : (data.skills || '').split(',')).map((skill: string, i: number) => (
+                                    <span key={i} className="px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-600">
+                                        {skill.trim()}
+                                    </span>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                    {/* Placeholder for ratings if available */}
+                    <div className="flex items-center justify-between text-sm bg-white p-3 rounded-lg border border-slate-200">
+                        <span className="text-slate-500">Community Trust Score</span>
+                        <div className="flex items-center gap-1 text-amber-500 font-bold">
+                            <Star className="w-4 h-4 fill-amber-500" />
+                            <span>{data.rating || 'New'}</span>
+                        </div>
+                    </div>
+                </div>
             </div>
-          ) : data ? (
-            <div className="absolute inset-0 overflow-auto custom-scrollbar p-8">
-              <div className="space-y-2 font-mono text-sm">
-                {Object.entries(data).map(([key, value]) => (
-                  <div key={key} className="flex flex-col sm:flex-row sm:items-start hover:bg-white/5 p-2 rounded transition-colors border-b border-white/5 last:border-0">
-                    <span className="text-converge-violet font-semibold sm:w-48 shrink-0 uppercase text-xs tracking-wider pt-0.5">{key}</span>
-                    <span className="text-slate-300 break-words flex-1">
-                      {typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value)}
-                    </span>
-                  </div>
-                ))}
-              </div>
+            
+            <div className="pt-6 border-t border-slate-100">
+                 <UploadResumeTab />
             </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center h-full text-slate-500">
-              <Layers className="w-8 h-8 mb-2 opacity-50" />
-              <p>No Data Available</p>
-            </div>
-          )}
         </div>
-      </div>
-
-      {/* 2. UPLOAD RESUME SECTION (EMBEDDED) */}
-      <div className="pt-8 border-t border-gray-100">
-          <UploadResumeTab />
-      </div>
-    </div>
-  );
+    );
 };
 
 /**
@@ -314,7 +318,6 @@ interface RatingViewProps {
 }
 
 const RatingView: React.FC<RatingViewProps> = ({ teammate, projectId, raterId, onClose }) => {
-    // Stores 8 specific scores for the 8 questions
     const [rawScores, setRawScores] = useState<Record<string, number>>({
         q1: 2.5, q2: 2.5, q3: 2.5, q4: 2.5, 
         q5: 2.5, q6: 2.5, q7: 2.5, q8: 2.5
@@ -333,19 +336,14 @@ const RatingView: React.FC<RatingViewProps> = ({ teammate, projectId, raterId, o
     ];
 
     const handleSubmit = async () => {
-        // Robust ID check: try 'id', 'resumeId' (common mismatch in integration)
+        // Robust ID check: try 'id', 'resumeId'
         let rateeId = teammate.id;
-        
-        if (rateeId === undefined || rateeId === null) rateeId = (teammate as any).resumeId;
-        if (rateeId === undefined || rateeId === null) rateeId = (teammate as any).resume_id;
-        if (rateeId === undefined || rateeId === null) rateeId = (teammate as any).userId;
-        if (rateeId === undefined || rateeId === null) rateeId = (teammate as any).user_id;
+        if (!rateeId) rateeId = (teammate as any).resumeId;
+        if (!rateeId) rateeId = (teammate as any).userId;
 
-        // Fallback for missing Rater ID from localStorage
         const finalRaterId = raterId || localStorage.getItem('userId');
 
-        // Strict Check: Ensure both IDs exist
-        if ((rateeId === undefined || rateeId === null) || !finalRaterId) {
+        if (!rateeId || !finalRaterId) {
              console.error("Missing IDs for Rating:", { rateeId, finalRaterId, teammate });
              alert("Error: Missing critical IDs for rating submission.");
              return;
@@ -353,7 +351,6 @@ const RatingView: React.FC<RatingViewProps> = ({ teammate, projectId, raterId, o
 
         setSubmitting(true);
         try {
-            // Map the 8 questions to the 5 backend categories
             const categoryScores = {
                 technical: (rawScores.q1 + rawScores.q2) / 2,     // Q1 + Q2
                 reliability: (rawScores.q3 + rawScores.q4) / 2,   // Q3 + Q4
@@ -821,237 +818,79 @@ export const UploadResumeTab: React.FC = () => {
 
 /**
  * ============================================================================
- * TAB: POST OPPORTUNITY
+ * TAB: POST OPPORTUNITY (Reverted to clean form)
  * ============================================================================
  */
 export const PostOpportunityTab: React.FC = () => {
-    const [form, setForm] = useState({
-        title: '',
-        description: '',
-        skills: '',
-        preferredTech: '',
-        domains: '',
-        type: 'PROJECT',
-        github: '',
-        isPublic: true
-    });
+    const [form, setForm] = useState({ title: '', description: '', skills: '', type: 'PROJECT', isPublic: true, github: '', preferredTech: '', domains: '' });
     const [loading, setLoading] = useState(false);
-    const [resultProject, setResultProject] = useState<any>(null); // Stores created project
-    const [matches, setMatches] = useState<MLMatchResponse | null>(null);
-    const [selectedCandidate, setSelectedCandidate] = useState<number | null>(null);
-    const [sentRequests, setSentRequests] = useState<Set<number>>(new Set());
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setLoading(true);
         try {
-            const project = await createProject(form);
-            setResultProject(project);
-            
-            // Immediately fetch matches
-            try {
-                const matchData = await getTeammateMatches(project.id);
-                setMatches(matchData);
-            } catch (err) {
-                console.warn("Could not fetch initial matches", err);
-            }
-
-        } catch (e) {
-            console.error(e);
+            await createProject(form);
+            alert("Project Created! Use the 'My Projects' tab to invite teammates.");
+            setForm({ title: '', description: '', skills: '', type: 'PROJECT', isPublic: true, github: '', preferredTech: '', domains: '' });
+        } catch (err) {
+            console.error(err);
             alert("Failed to create project.");
         } finally {
             setLoading(false);
         }
     };
 
-    const handleAddTeammate = async (candidateId: number) => {
-        if (!resultProject) return;
-        try {
-            const profile = await getUserProfileById(candidateId);
-            if (profile && profile.email) {
-                await addTeammate(resultProject.id, profile.email);
-                setSentRequests(prev => new Set(prev).add(candidateId));
-                alert(`Invite sent to ${profile.fullName || 'Candidate'}`);
-            }
-        } catch (e) {
-            console.error(e);
-            alert("Failed to send invite");
-        }
-    };
-
-    if (selectedCandidate) {
-        return <TeammateDetailView userId={selectedCandidate} onBack={() => setSelectedCandidate(null)} />;
-    }
-
-    if (resultProject) {
-        return (
-            <div className="animate-in fade-in slide-in-from-bottom-4">
-                <div className="bg-emerald-50 border border-emerald-100 p-6 rounded-xl mb-8 flex items-center justify-between">
-                    <div>
-                        <h2 className="text-xl font-bold text-emerald-800 flex items-center gap-2">
-                            <CheckCircle className="w-6 h-6" /> Project Initialized
-                        </h2>
-                        <p className="text-emerald-700 mt-1">Your project "{resultProject.title}" is now active on the network.</p>
-                    </div>
-                    <button 
-                        onClick={() => { setResultProject(null); setForm({ ...form, title: '', description: '' }); }}
-                        className="px-4 py-2 bg-white border border-emerald-200 text-emerald-700 font-bold rounded-lg hover:bg-emerald-100"
-                    >
-                        Create Another
-                    </button>
-                </div>
-
-                {matches ? (
-                    <div>
-                        <h3 className="text-xl font-bold text-slate-900 mb-4">AI Recommended Teammates</h3>
-                        <MatchResultsView 
-                            matchData={matches} 
-                            onSelectCandidate={setSelectedCandidate}
-                            onAddTeammate={handleAddTeammate}
-                            sentRequests={sentRequests}
-                        />
-                    </div>
-                ) : (
-                    <div className="flex justify-center p-12">
-                         <Loader2 className="w-8 h-8 animate-spin text-converge-blue" />
-                    </div>
-                )}
-            </div>
-        );
-    }
-
     return (
-        <div className="max-w-3xl mx-auto">
-            <div className="mb-8">
-                <h2 className="text-2xl font-bold text-slate-900">Post Opportunity</h2>
-                <p className="text-slate-500">Define your project parameters to broadcast to the network.</p>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-6 bg-white p-8 rounded-xl border border-gray-200 shadow-sm">
-                
-                {/* TITLE */}
+        <div className="max-w-2xl mx-auto">
+            <h2 className="text-xl font-bold mb-6">Post New Opportunity</h2>
+            <form onSubmit={handleSubmit} className="bg-white p-8 border border-slate-200 rounded-xl shadow-sm space-y-6">
                 <div>
-                    <label className="block text-sm font-bold text-slate-700 mb-2">Project Title</label>
-                    <input 
-                        type="text" 
-                        required
-                        value={form.title}
-                        onChange={e => setForm({...form, title: e.target.value})}
-                        className="w-full px-4 py-3 bg-slate-50 border border-gray-200 rounded-lg focus:outline-none focus:border-converge-blue transition-colors"
-                        placeholder="e.g. Autonomous Drone Navigation"
-                    />
+                    <label className="block text-sm font-medium text-slate-700 mb-1">Project Title</label>
+                    <input required type="text" value={form.title} onChange={e => setForm({...form, title: e.target.value})} className="w-full p-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all" placeholder="e.g. AI Research Initiative" />
                 </div>
-
-                {/* TYPE & DOMAINS */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                        <label className="block text-sm font-bold text-slate-700 mb-2">Type</label>
-                        <div className="relative">
-                            <select 
-                                value={form.type}
-                                onChange={e => setForm({...form, type: e.target.value})}
-                                className="w-full px-4 py-3 bg-slate-50 border border-gray-200 rounded-lg focus:outline-none focus:border-converge-blue appearance-none"
-                            >
-                                <option value="PROJECT">Project</option>
-                                <option value="RESEARCH">Research Paper</option>
-                                <option value="OPEN_SOURCE">Open Source</option>
-                            </select>
-                            <div className="absolute right-3 top-3.5 pointer-events-none text-slate-400">
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
-                            </div>
-                        </div>
-                    </div>
-                    <div>
-                         <label className="block text-sm font-bold text-slate-700 mb-2">Domains</label>
-                         <input 
-                            type="text" 
-                            value={form.domains}
-                            onChange={e => setForm({...form, domains: e.target.value})}
-                            className="w-full px-4 py-3 bg-slate-50 border border-gray-200 rounded-lg focus:outline-none focus:border-converge-blue"
-                            placeholder="e.g. AI, IoT, FinTech"
-                        />
-                    </div>
-                </div>
-
-                {/* DESCRIPTION */}
                 <div>
-                    <label className="block text-sm font-bold text-slate-700 mb-2">Description</label>
-                    <textarea 
-                        required
-                        value={form.description}
-                        onChange={e => setForm({...form, description: e.target.value})}
-                        rows={5}
-                        className="w-full px-4 py-3 bg-slate-50 border border-gray-200 rounded-lg focus:outline-none focus:border-converge-blue resize-none"
-                        placeholder="Describe the problem, solution, and goals..."
-                    />
+                    <label className="block text-sm font-medium text-slate-700 mb-1">Description</label>
+                    <textarea required rows={4} value={form.description} onChange={e => setForm({...form, description: e.target.value})} className="w-full p-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all" placeholder="Describe the goals and requirements..." />
                 </div>
-
-                {/* SKILLS */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="grid grid-cols-2 gap-4">
                     <div>
-                         <label className="block text-sm font-bold text-slate-700 mb-2">Required Skills (Comma separated)</label>
-                         <input 
-                            type="text" 
-                            required
-                            value={form.skills}
-                            onChange={e => setForm({...form, skills: e.target.value})}
-                            className="w-full px-4 py-3 bg-slate-50 border border-gray-200 rounded-lg focus:outline-none focus:border-converge-blue"
-                            placeholder="e.g. Python, React, TensorFlow"
-                        />
+                        <label className="block text-sm font-medium text-slate-700 mb-1">Type</label>
+                        <select value={form.type} onChange={e => setForm({...form, type: e.target.value})} className="w-full p-3 border border-slate-200 rounded-lg bg-white">
+                            <option value="PROJECT">Project</option>
+                            <option value="RESEARCH">Research</option>
+                            <option value="OPEN_SOURCE">Open Source</option>
+                        </select>
                     </div>
                     <div>
-                         <label className="block text-sm font-bold text-slate-700 mb-2">Preferred Tech</label>
-                         <input 
-                            type="text" 
-                            value={form.preferredTech}
-                            onChange={e => setForm({...form, preferredTech: e.target.value})}
-                            className="w-full px-4 py-3 bg-slate-50 border border-gray-200 rounded-lg focus:outline-none focus:border-converge-blue"
-                            placeholder="e.g. AWS, Docker"
-                        />
+                         <label className="block text-sm font-medium text-slate-700 mb-1">GitHub (Optional)</label>
+                         <input type="url" value={form.github} onChange={e => setForm({...form, github: e.target.value})} className="w-full p-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all" placeholder="https://github.com/..." />
                     </div>
                 </div>
-
-                {/* GITHUB & VISIBILITY */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                         <label className="block text-sm font-bold text-slate-700 mb-2">GitHub Repository (Optional)</label>
-                         <div className="relative">
-                            <Github className="absolute left-3 top-3.5 w-5 h-5 text-slate-400" />
-                            <input 
-                                type="url" 
-                                value={form.github}
-                                onChange={e => setForm({...form, github: e.target.value})}
-                                className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-gray-200 rounded-lg focus:outline-none focus:border-converge-blue"
-                                placeholder="https://github.com/..."
-                            />
-                         </div>
-                    </div>
-                    <div className="flex items-center pt-8">
-                        <label className="flex items-center gap-3 cursor-pointer">
-                            <div className={`w-12 h-6 rounded-full p-1 transition-colors ${form.isPublic ? 'bg-converge-blue' : 'bg-gray-300'}`}>
-                                <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${form.isPublic ? 'translate-x-6' : ''}`}></div>
-                            </div>
-                            <input type="checkbox" className="hidden" checked={form.isPublic} onChange={e => setForm({...form, isPublic: e.target.checked})} />
-                            <span className="text-sm font-bold text-slate-700">Public Visibility</span>
-                        </label>
-                    </div>
+                <div className="grid grid-cols-2 gap-4">
+                     <div>
+                         <label className="block text-sm font-medium text-slate-700 mb-1">Required Skills</label>
+                         <input type="text" value={form.skills} onChange={e => setForm({...form, skills: e.target.value})} className="w-full p-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all" placeholder="e.g. Python, React" />
+                     </div>
+                     <div>
+                         <label className="block text-sm font-medium text-slate-700 mb-1">Preferred Tech</label>
+                         <input type="text" value={form.preferredTech} onChange={e => setForm({...form, preferredTech: e.target.value})} className="w-full p-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all" placeholder="e.g. AWS, Docker" />
+                     </div>
                 </div>
-
-                <div className="pt-4 border-t border-gray-100 flex justify-end">
-                    <button 
-                        type="submit" 
-                        disabled={loading}
-                        className="px-8 py-3 bg-slate-900 text-white font-bold rounded-xl shadow-lg hover:bg-slate-800 transition-all flex items-center gap-2"
-                    >
-                        {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Plus className="w-5 h-5" />}
-                        Broadcast Opportunity
-                    </button>
+                <div>
+                     <label className="block text-sm font-medium text-slate-700 mb-1">Domains</label>
+                     <input type="text" value={form.domains} onChange={e => setForm({...form, domains: e.target.value})} className="w-full p-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all" placeholder="e.g. FinTech, AI, Health" />
                 </div>
-
+                <div className="flex items-center gap-2">
+                    <input type="checkbox" id="public" checked={form.isPublic} onChange={e => setForm({...form, isPublic: e.target.checked})} className="w-4 h-4 text-blue-600 rounded" />
+                    <label htmlFor="public" className="text-sm text-slate-700">Make this project public to the global explore feed</label>
+                </div>
+                <button type="submit" disabled={loading} className="w-full py-3 bg-slate-900 text-white font-bold rounded-xl hover:bg-slate-800 disabled:opacity-70 transition-colors">
+                    {loading ? 'Creating...' : 'Launch Project'}
+                </button>
             </form>
         </div>
     );
-}
+};
 
 /**
  * ============================================================================
@@ -1112,20 +951,72 @@ export const TeammateRequestsTab: React.FC<TeammateRequestsTabProps> = ({ onProj
     };
     
     // Handler to open rating modal from Inbox item
-    const openRatingModal = (req: TeammateRequest) => {
-        if (!req.rateeId || !req.projectId) {
-            alert("Error: Missing rating data.");
+    const openRatingModal = async (req: TeammateRequest) => {
+        // ID Retrieval Logic:
+        // 1. Try direct ID from request
+        if (req.rateeId) {
+            setRatingRequest({
+                teammate: {
+                    id: req.rateeId,
+                    fullName: req.rateeName || "Teammate",
+                    email: req.rateeEmail || "Hidden" 
+                },
+                projectId: req.projectId!
+            });
             return;
         }
-        
-        setRatingRequest({
-            teammate: {
-                id: req.rateeId,
-                fullName: req.rateeName || "Teammate",
-                email: "Hidden" // Email might not be in request, not strictly needed for rating
-            },
-            projectId: req.projectId
-        });
+
+        // 2. Fallback: Fetch project details to find user by email
+        if (!req.projectId || !req.rateeEmail) {
+            alert("Error: Missing critical data (Project ID or Email) to identify teammate.");
+            return;
+        }
+
+        try {
+            const project = await getProjectDetails(req.projectId);
+            // Also check the project owner
+            let targetUser: any = null;
+            
+            // Check if ratee is the owner
+            if (project.ownerEmail === req.rateeEmail) {
+                // We might not have owner ID directly in project object depending on backend
+                // But usually we can infer it or it's in a postedBy object
+                // If mapToFrontendOpportunity populated it:
+                // It's tricky. Let's look at teammates list first.
+            }
+            
+            // Check teammates list
+            const foundTeammate = project.teammates?.find(t => t.email === req.rateeEmail);
+            
+            if (foundTeammate) {
+                targetUser = foundTeammate;
+            } else {
+                // If not in teammates, maybe it's the owner and we need to fetch profile by email?
+                // Since we don't have getProfileByEmail, this is a limitation.
+                // However, completeProject logic adds owner to teammates list usually or handle separate?
+                // The java code: "memberEmails.add(project.getEmail()); ... projectTeamRepository.findAll... add"
+                // So owner should be rateable. But is owner in project.teammates in frontend?
+                // MapToFrontendOpportunity uses `item.teammates`.
+                // If the backend `completeProject` does NOT add owner to `project_team` table, they won't be in `item.teammates`.
+                // But `createRatingRequestsForProject` iterates `memberEmails`.
+                // If the ratee is the owner, we might be stuck without an ID if `item.postedBy` is just a string.
+                // NOTE: `mapToFrontendOpportunity` tries to extract ID from `postedBy` object if available.
+                
+                // Let's assume for now most users are teammates.
+                // If targetUser is still null, we alert.
+                alert("Could not retrieve Teammate ID. Please try refreshing or contact support.");
+                return;
+            }
+
+            setRatingRequest({
+                teammate: targetUser,
+                projectId: req.projectId
+            });
+
+        } catch (e) {
+            console.error(e);
+            alert("Failed to fetch project data for ID lookup.");
+        }
     };
 
     if (ratingRequest) {
@@ -1217,7 +1108,7 @@ export const TeammateRequestsTab: React.FC<TeammateRequestsTabProps> = ({ onProj
 
 /**
  * ============================================================================
- * TAB: MY PROJECTS (WITH DETAILS)
+ * TAB: MY PROJECTS (WITH RESTORED AI MATCHING)
  * ============================================================================
  */
 interface MyProjectsTabProps {
@@ -1229,24 +1120,18 @@ interface MyProjectsTabProps {
 
 export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading, onRefresh, currentUser }) => {
     const [selectedProject, setSelectedProject] = useState<Opportunity | null>(null);
-    const [viewingTeammate, setViewingTeammate] = useState<Teammate | null>(null);
     
-    // Refresh details when selectedProject is active, to get updated teammates
-    const refreshSelected = async () => {
-        if(selectedProject) {
-            try {
-                const updated = await getProjectDetails(selectedProject.id);
-                setSelectedProject(updated);
-            } catch(e) { console.error(e); }
-        }
-    }
+    // AI Matching State
+    const [matches, setMatches] = useState<MLMatchResponse | null>(null);
+    const [loadingMatches, setLoadingMatches] = useState(false);
+    const [selectedCandidate, setSelectedCandidate] = useState<number | null>(null);
+    const [sentRequests, setSentRequests] = useState<Set<number>>(new Set());
 
     const handleComplete = async (projectId: string) => {
         if(window.confirm("Are you sure? This will mark the project as completed and send rating requests to all teammates (including you) via Inbox.")) {
             try {
                 await completeProject(projectId);
                 onRefresh(); // Refresh list to get updated status
-                // Force a refresh of the selected project to update UI state immediately
                 const updated = await getProjectDetails(projectId);
                 setSelectedProject(updated);
                 alert("Project marked as Completed. Please check your Inbox to rate your teammates.");
@@ -1254,7 +1139,37 @@ export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading,
         }
     }
 
-    // REMOVED INLINE RATING LOGIC HERE to strictly follow "Project owner should also rate after clicking the notification in his/her inbox"
+    const handleFindMatches = async (projectId: string) => {
+        setLoadingMatches(true);
+        try {
+            const data = await getTeammateMatches(projectId);
+            setMatches(data);
+        } catch (error) {
+            console.error(error);
+            alert("Failed to find matches. Ensure ML backend is running.");
+        } finally {
+            setLoadingMatches(false);
+        }
+    };
+
+    const handleInviteCandidate = async (candidateId: number) => {
+        if (!selectedProject) return;
+        try {
+            const profile = await getUserProfileById(candidateId);
+            if (profile && profile.email) {
+                await addTeammate(selectedProject.id, profile.email);
+                setSentRequests(prev => new Set(prev).add(candidateId));
+                alert(`Invite sent to ${profile.fullName || 'Candidate'}`);
+            }
+        } catch (e) {
+            console.error(e);
+            alert("Failed to send invite");
+        }
+    };
+
+    if (selectedCandidate) {
+        return <TeammateDetailView userId={selectedCandidate} onBack={() => setSelectedCandidate(null)} />;
+    }
 
     if (selectedProject) {
         const isOwner = currentUser && selectedProject.ownerEmail === currentUser.email;
@@ -1262,7 +1177,7 @@ export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading,
         
         return (
             <div className="animate-in fade-in slide-in-from-right-8">
-                 <button onClick={() => setSelectedProject(null)} className="flex items-center text-sm font-medium text-slate-500 hover:text-converge-blue transition-colors mb-6">
+                 <button onClick={() => { setSelectedProject(null); setMatches(null); }} className="flex items-center text-sm font-medium text-slate-500 hover:text-converge-blue transition-colors mb-6">
                     <ArrowLeft className="w-4 h-4 mr-2" /> Back to List
                 </button>
 
@@ -1305,11 +1220,22 @@ export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading,
                     </div>
                     
                     <div className="bg-slate-50 p-6">
-                        <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-4 flex items-center gap-2">
-                            <Users className="w-4 h-4 text-converge-blue" /> Team Roster
-                        </h3>
+                        <div className="flex justify-between items-center mb-4">
+                             <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                                <Users className="w-4 h-4 text-converge-blue" /> Team Roster
+                            </h3>
+                            {isOwner && !isCompleted && !matches && (
+                                <button 
+                                    onClick={() => handleFindMatches(selectedProject.id)}
+                                    className="px-3 py-1.5 bg-converge-violet text-white text-xs font-bold rounded-lg hover:bg-violet-600 flex items-center gap-2"
+                                >
+                                    {loadingMatches ? <Loader2 className="w-3 h-3 animate-spin" /> : <Zap className="w-3 h-3" />}
+                                    Find Candidates
+                                </button>
+                            )}
+                        </div>
                         
-                        <div className="space-y-3">
+                        <div className="space-y-3 mb-6">
                             {selectedProject.teammates && selectedProject.teammates.length > 0 ? (
                                 selectedProject.teammates.map((member: Teammate, idx: number) => (
                                     <div key={idx} className="bg-white p-4 rounded-lg border border-gray-200 flex justify-between items-center shadow-sm">
@@ -1328,6 +1254,22 @@ export const MyProjectsTab: React.FC<MyProjectsTabProps> = ({ projects, loading,
                                 <p className="text-sm text-slate-400 italic">No teammates have joined yet.</p>
                             )}
                         </div>
+
+                        {/* AI MATCH RESULTS SECTION */}
+                        {matches && !isCompleted && (
+                            <div className="mt-8 border-t border-slate-200 pt-6 animate-in slide-in-from-bottom-4">
+                                <div className="flex justify-between items-center mb-4">
+                                    <h3 className="text-lg font-bold text-slate-900">AI Recommendations</h3>
+                                    <button onClick={() => setMatches(null)} className="text-xs text-slate-500 hover:text-red-500">Close Recommendations</button>
+                                </div>
+                                <MatchResultsView 
+                                    matchData={matches} 
+                                    onSelectCandidate={setSelectedCandidate}
+                                    onAddTeammate={handleInviteCandidate}
+                                    sentRequests={sentRequests}
+                                />
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>

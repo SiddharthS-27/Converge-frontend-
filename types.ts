@@ -141,6 +141,7 @@ export interface TeammateRequest {
     type?: string; 
     rateeId?: number;
     rateeName?: string;
+    rateeEmail?: string; // Added for robust ID lookup
 }
 
 // --- RATING TYPES ---
