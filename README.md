@@ -1,20 +1,8 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
-
-# Run and deploy your AI Studio app
-
-This contains everything you need to run your app locally.
-
-View your app in AI Studio: https://ai.studio/apps/drive/1AYDsQISWPjvimVlSf5xzWTDEZiz1fAGN
-
-## Run Locally
-
-**Prerequisites:**  Node.js
-
-
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+This project is a frontend web application built using React, TypeScript, and Vite.
+Ensure Node.js (v18 or later) and npm are installed on your system.
+Clone the repository and navigate into the project directory.
+Run `npm install` to install all dependencies.
+Start the development server using `npm run dev`.
+The application will be available at `http://localhost:5173`.
+To create a production build, run `npm run build`.
+To preview the production build locally, run `npm run preview`.
