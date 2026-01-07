@@ -126,22 +126,21 @@ export interface Opportunity {
   isPublic: boolean;
   githubUrl?: string;
   teammates?: Teammate[]; // List of current team members
-  status?: 'ACTIVE' | 'COMPLETED'; // NEW: Track project completion
+  status?: 'ACTIVE' | 'COMPLETED'; // Added status field
 }
 
-// Represents an incoming teammate request OR a rating request
+// Represents an incoming teammate request
 export interface TeammateRequest {
-    requestId: number;
+    requestId: number; // Changed from id to match backend
     projectTitle: string;
-    projectId?: number | string; // Helper for linking
     requesterEmail: string;
     status: 'PENDING' | 'ACCEPTED' | 'REJECTED';
     createdAt: string;
-    
-    // NEW FIELDS for Rating Workflow
-    type?: 'JOIN_REQUEST' | 'RATING_REQUEST'; 
-    rateeId?: number | string;   // The ID of the person being rated
-    rateeName?: string;          // The name of the person being rated
+    // Added fields for Rating Requests and generic request metadata
+    projectId?: number;
+    type?: string; 
+    rateeId?: number;
+    rateeName?: string;
 }
 
 // --- RATING TYPES ---
