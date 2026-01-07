@@ -3,14 +3,12 @@ import { ParsedProfile, TeammateMatch, Opportunity, MLMatchResponse, TeammateReq
 // ==============================================================================
 // CONFIGURATION
 // ==============================================================================
-const BASE_URL = 'http://localhost:8080';
+const BASE_URL = import.meta.env.VITE_BASE_URL;
 const AUTH_URL = `${BASE_URL}/auth`;
 const API_URL  = `${BASE_URL}/api`;
 
-// The Django ML Backend URL provided
-const ML_BACKEND_BASE = 'https://fundamentally-historiographic-leif.ngrok-free.dev';
+const ML_BACKEND_BASE = import.meta.env.VITE_ML_BACKEND_BASE;
 const ML_MATCH_URL = `${ML_BACKEND_BASE}/api/project/match`;
-// Added trailing slash to ensure Django matches the route correctly (fixes 404)
 const ML_RATING_URL = `${ML_BACKEND_BASE}/api/ratings/submit/`;
 
 /**
