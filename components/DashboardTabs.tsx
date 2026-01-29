@@ -1281,13 +1281,106 @@ export const MyProjectsTab: React.FC<{
  * ============================================================================
  */
 export const ExploreTab: React.FC = () => {
+    const [selectedProjectId, setSelectedProjectId] = useState<string | number | null>(null);
+    const [projectDetail, setProjectDetail] = useState<any | null>(null);
+    const [loadingDetail, setLoadingDetail] = useState(false);
+
+    const openProject = async (item: Opportunity) => {
+        // open modal and fetch details
+        setSelectedProjectId(item.id);
+        setLoadingDetail(true);
+        try {
+            const details = await getProjectDetails(item.id);
+            setProjectDetail(details);
+        } catch (e) {
+            console.error('Failed to load project details', e);
+            alert('Failed to load project details.');
+            setProjectDetail(null);
+        } finally {
+            setLoadingDetail(false);
+        }
+    };
+
+    const closeModal = () => {
+        setSelectedProjectId(null);
+        setProjectDetail(null);
+        setLoadingDetail(false);
+    };
+
     return (
+        <>
         <ProjectFeed 
             title="Global Explore" 
             fetchFunction={getExploreProjects}
             emptyMessage="No public projects found."
             emptySubMessage="Be the first to post a public opportunity!"
+            onItemClick={openProject}
         />
+
+        {selectedProjectId && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4" onClick={closeModal}>
+                <div className="bg-white rounded-xl max-w-3xl w-full max-h-[90vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
+                    <div className="p-6 border-b border-slate-100 flex justify-between items-start">
+                        <div>
+                            <h2 className="text-2xl font-bold text-slate-900">{projectDetail ? projectDetail.title : 'Loading...'}</h2>
+                            <p className="text-sm text-slate-500">{projectDetail ? projectDetail.postedBy : ''}</p>
+                        </div>
+                        <button onClick={closeModal} className="text-sm text-slate-500 hover:text-slate-900">Close</button>
+                    </div>
+
+                    {loadingDetail ? (
+                        <div className="p-12 text-center"><Loader2 className="animate-spin w-8 h-8 text-slate-400 mx-auto" /></div>
+                    ) : projectDetail ? (
+                        <div className="p-6 space-y-4">
+                            <p className="text-slate-700">{projectDetail.description}</p>
+                            {projectDetail.technologies && projectDetail.technologies.length > 0 && (
+                                <div>
+                                    <h4 className="text-sm font-bold text-slate-800 mb-2">Technologies</h4>
+                                    <div className="flex flex-wrap gap-2">
+                                        {projectDetail.technologies.map((t: string, i: number) => (
+                                            <span key={i} className="px-2 py-1 bg-slate-100 text-slate-600 rounded text-xs">{t}</span>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            <div>
+                                <h4 className="text-sm font-bold text-slate-800 mb-2">Meta</h4>
+                                <div className="text-sm text-slate-500 flex flex-col gap-1">
+                                    <span>Posted: {projectDetail.date}</span>
+                                    {projectDetail.githubUrl && <a href={projectDetail.githubUrl} target="_blank" rel="noreferrer" className="text-converge-blue">View Code</a>}
+                                    <span>Visibility: {projectDetail.isPublic ? 'Public' : 'Private'}</span>
+                                </div>
+                            </div>
+
+                            <div>
+                                <h4 className="text-sm font-bold text-slate-800 mb-2">Teammates</h4>
+                                {projectDetail.teammates && projectDetail.teammates.length > 0 ? (
+                                    <div className="grid grid-cols-1 gap-2">
+                                        {projectDetail.teammates.map((tm: any) => (
+                                            <div key={tm.id} className="p-3 bg-slate-50 border border-slate-100 rounded flex items-center justify-between">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center font-bold text-slate-400">{tm.fullName ? tm.fullName.substring(0,1) : '?'}</div>
+                                                    <div>
+                                                        <div className="font-bold text-slate-800 text-sm">{tm.fullName}</div>
+                                                        <div className="text-xs text-slate-500">{tm.email || ''}</div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <p className="text-sm text-slate-400">No teammates listed.</p>
+                                )}
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="p-6 text-sm text-red-500">Could not load project details.</div>
+                    )}
+                </div>
+            </div>
+        )}
+        </>
     );
 };
 
