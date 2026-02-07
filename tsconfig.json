@@ -13,6 +13,7 @@
     "types": [
       "node"
     ],
+    "baseUrl": "./src",
     "moduleResolution": "bundler",
     "isolatedModules": true,
     "moduleDetection": "force",
@@ -20,7 +21,7 @@
     "jsx": "react-jsx",
     "paths": {
       "@/*": [
-        "./*"
+        "*"
       ]
     },
     "allowImportingTsExtensions": true,

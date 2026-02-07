@@ -1,4 +1,3 @@
-
 // types.ts
 
 // Represents the parsed JSON data returned by the profile endpoint
